@@ -1896,14 +1896,17 @@
   /** Volta do link do e-mail ("nova senha" ou confirmação): entra com a sessão do link e limpa o endereço. */
   async function lerRetornoDoEmail() {
     const p = new URLSearchParams(HASH_INICIAL.slice(1));
-    if (!p.get('access_token') && !p.get('error') && !p.get('error_code')) return null;
+    if (!p.get('access_token') && !p.get('token_hash') && !p.get('error') && !p.get('error_code')) return null;
     history.replaceState(null, '', `${location.pathname}${location.search}#${aba}`);
     if (p.get('error') || p.get('error_code')) {
       return { erro: /expired/i.test(`${p.get('error_code')} ${p.get('error_description')}`)
         ? 'O link expirou ou já foi usado. Peça um novo abaixo.' : 'Link inválido. Peça um novo abaixo.' };
     }
-    const { data, error } = await sb.auth.setSession({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token') || '' });
-    if (error) return { erro: erroAuth(error) };
+    // link do e-mail que aponta direto para o app (#token_hash=…&type=recovery): o app confere o link no Supabase
+    const { data, error } = p.get('token_hash')
+      ? await sb.auth.verifyOtp({ token_hash: p.get('token_hash'), type: p.get('type') || 'recovery' })
+      : await sb.auth.setSession({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token') || '' });
+    if (error) return { erro: /expired|invalid|not found/i.test(error.message) ? 'O link expirou ou já foi usado. Peça um novo abaixo.' : erroAuth(error) };
     return { tipo: p.get('type'), email: data.session?.user?.email || '' };
   }
 
