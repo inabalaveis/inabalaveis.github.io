@@ -513,7 +513,6 @@ legend { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 
 .erro { color: var(--bad); font-size: 12px; font-weight: 600; }
 .erro:empty { display: none; }
 input.invalido { border-color: var(--bad); }
-.codigo { font-size: 30px; letter-spacing: 12px; text-align: center; font-weight: 800; max-width: 280px; font-variant-numeric: tabular-nums; }
 .aviso-teste { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 10px 12px; font-size: 13px; margin: 0; }
 .sucesso { font-size: 46px; }
 .lista-equipe { list-style: none; margin: 0; padding: 0; }
@@ -725,7 +724,22 @@ input.invalido { border-color: var(--bad); }
 .login-card { width: min(400px, 100%); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 22px; }
 .login-card h1 { font-size: 22px; }
 .form-entrar { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 6px; }
-.form-entrar input[name=codigo] { font-size: 26px; letter-spacing: 8px; text-align: center; font-weight: 800; }
+.form-entrar { text-align: left; }
+.form-entrar h2 { font-size: 18px; text-align: center; }
+.form-entrar > .dica { text-align: center; }
+.campo { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; width: 100%; }
+.senha-wrap { position: relative; display: block; width: 100%; }
+.senha-wrap input { width: 100%; padding-right: 46px; }
+.olho { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 18px; width: 38px; height: 38px; border-radius: 10px; cursor: pointer; opacity: .55; }
+.olho:hover, .olho[aria-pressed=true] { opacity: 1; }
+.manter { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.login-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.form-entrar .ok { color: var(--ok); }
+#dlgSenha .form-entrar { margin-top: 0; }
+.menu-conta { display: flex; gap: 8px; margin: auto 0 10px; }
+.menu-conta .btn { flex: 1; font-size: 13px; padding-left: 8px; padding-right: 8px; }
+.menu-conta:not([hidden]) ~ .menu-rodape { margin-top: 0; }
+#btnApresentacao:not([hidden]) + .menu-conta { margin-top: 0; }
 body.sem-acesso .menu-itens [data-aba]:not([data-aba=cadastro]) { display: none; }
 body.sem-acesso #aba-cadastro .col-dir, body.sem-acesso .btn-menu#btnMenu { display: none; }
 

@@ -17,6 +17,7 @@
   let S = null;
   const ABAS = ['painel', 'colportor', 'gestao', 'ranking', 'lideres', 'mapa', 'meta', 'cadastro'];
   const TITULOS = { painel: 'Painel', colportor: 'Colportor', gestao: 'Gestão', ranking: 'Ranking', lideres: 'Líderes', mapa: 'Mapa', meta: 'Meta', cadastro: 'Cadastro' };
+  const HASH_INICIAL = location.hash; // guarda o retorno do link de "nova senha" antes de a aba reescrever o endereço
   let aba = ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('aba', 'painel');
   let colportorId = store.get('colportor', '');
   let modoRanking = 'hoje';
@@ -682,7 +683,7 @@
     } catch (e) { toast(e.message); }
   };
 
-  // ---------- Cadastro (pelo aplicativo, com código por e-mail) ----------
+  // ---------- Cadastro (pelo aplicativo, com e-mail + senha e aprovação do Diretor) ----------
   const PERFIS = { colportor: 'Colportor', lider: 'Líder/Caixa', diretor: 'Diretor' };
   const CIDADES = ['Iguatu', 'Acopiara', 'Cariús', 'Cedro', 'Crato', 'Deputado Irapuan Pinheiro', 'Icó', 'Jaguaretama', 'Jaguaribe',
     'Juazeiro do Norte', 'Jucás', 'Lavras da Mangabeira', 'Limoeiro do Norte', 'Milhã', 'Mombaça', 'Morada Nova', 'Orós', 'Pereiro',
@@ -697,7 +698,7 @@
       el.classList.toggle('ativo', p === n);
       el.classList.toggle('feito', p < n);
     });
-    const foco = { 2: '#formCad input[name=nome]', 3: '#cadCodigo' }[n];
+    const foco = { 2: '#formCad input[name=nome]' }[n];
     if (foco) setTimeout(() => $(foco).focus(), 50);
   }
   $$('.perfil').forEach((b) => (b.onclick = () => {
@@ -728,10 +729,8 @@
     const erroLocal = $('[data-erro="local"]'); if (erroLocal) erroLocal.textContent = !$('#campoLocal').hidden ? (erros.cidade || '') : '';
     $$('#formCad input').forEach((i) => i.classList.toggle('invalido', Boolean(erros[i.name])));
   }
-  function mostrarCodigoTeste(r) {
-    $('#cadTeste').hidden = !r.modoTeste;
-    if (r.modoTeste) $('#cadTeste').textContent = `Modo de teste (e-mail ainda não configurado no servidor): o código é ${r.codigoTeste}`;
-  }
+  // Na nuvem a senha já foi criada no "Criar conta" (fica só no Supabase Auth): o cadastro não pede nem envia senha.
+  if (SB) { $('#campoSenhaCad').hidden = true; $$('#campoSenhaCad input').forEach((i) => { i.disabled = true; }); }
 
   $('#formCad').onsubmit = async (e) => {
     e.preventDefault();
@@ -751,57 +750,25 @@
         return;
       }
       mostrarErros();
-      cad.id = r.id;
-      $('#cadEmail').textContent = r.email;
-      $('#cadCodigo').value = '';
-      $('#cadCodigoErro').textContent = '';
-      mostrarCodigoTeste(r);
-      passo(3);
-    } catch { mostrarErros({ geral: 'Sem conexão com o servidor. Tente de novo.' }); }
-    finally { btn.disabled = false; btn.textContent = 'Enviar código para o e-mail'; }
-  };
-
-  $('#cadCodigo').oninput = (e) => {
-    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
-    if (e.target.value.length === 6) $('#formCodigo').requestSubmit();
-  };
-  $('#formCodigo').onsubmit = async (e) => {
-    e.preventDefault();
-    try {
-      const r = await post(`/api/cadastro/${cad.id}/verificar`, { codigo: $('#cadCodigo').value });
+      e.target.reset();
       const nome = PERFIS[r.perfil] || '';
       if (r.primeiroDiretor) {
         $('#cadFimTitulo').textContent = 'Cadastro concluído — você é o Diretor da equipe';
         $('#cadFimTexto').textContent = 'Como é o primeiro Diretor, o cadastro entrou direto e você já está conectado. A partir de agora, é você quem aprova os novos cadastros.';
         await carregarEu();
-      } else if (r.status === 'aprovado') {
-        $('#cadFimTitulo').textContent = 'Cadastro concluído!';
-        $('#cadFimTexto').textContent = `Você entrou na equipe como ${nome}.`;
       } else {
-        $('#cadFimTitulo').textContent = 'E-mail confirmado!';
-        $('#cadFimTexto').textContent = `Seu cadastro como ${nome} foi enviado ao Diretor. Você receberá a confirmação por e-mail${r.perfil === 'lider' ? '' : ' e no WhatsApp'} assim que for aprovado.`;
+        $('#cadFimTitulo').textContent = 'Cadastro enviado!';
+        $('#cadFimTexto').textContent = `Seu cadastro como ${nome} foi enviado ao Diretor. Assim que ele aprovar, você entra com o seu e-mail e a sua senha${r.perfil === 'colportor' ? ' e recebe a confirmação no WhatsApp' : ''}.`;
       }
-      e.target.reset();
-      $('#formCad').reset();
-      passo(4);
-    } catch (err) {
-      $('#cadCodigoErro').textContent = err.message;
-      $('#cadCodigo').select();
-    }
-  };
-  $('#btnReenviarCod').onclick = async () => {
-    try {
-      const r = await post(`/api/cadastro/${cad.id}/reenviar`);
-      mostrarCodigoTeste(r);
-      toast('📧 Código reenviado.');
-    } catch (err) { toast(err.message); }
+      passo(3);
+    } catch { mostrarErros({ geral: 'Sem conexão com o servidor. Tente de novo.' }); }
+    finally { btn.disabled = false; btn.textContent = 'Enviar cadastro'; }
   };
   $('#btnNovoCad').onclick = () => { cad = { perfil: null, id: null }; passo(1); };
 
   // ---------- Diretor: entrar e aprovar ----------
   let eu = null;
   let cadastros = [];
-  let loginId = null;
   let carregando = null;
 
   /** Quem está usando. Devolve 'ok', 'sem-sessao' (login vencido/inválido) ou 'falha' (rede/servidor). */
@@ -830,18 +797,19 @@
   function renderDiretor() {
     const el = $('#diretorConteudo');
     $('#cardDiretor').hidden = Boolean(SB) && !eu?.gestor;
-    $('#btnSairMenu').hidden = !SB;
+    $('#menuConta').hidden = !SB && !eu?.gestor;
     if (!eu?.gestor) {
       if (S) renderCursos();
       $('#diretorInfo').textContent = '';
       el.innerHTML = `
-        <p class="dica">Diretor e Líder entram com o próprio e-mail e recebem um código. O Diretor aprova os cadastros; o Líder monta a escala de assistência.</p>
-        <form id="formLogin" class="form-linha" style="margin-top:10px">
-          <input name="email" type="email" placeholder="seu e-mail" autocomplete="email" required ${loginId ? 'hidden' : ''} />
-          <input name="codigo" inputmode="numeric" maxlength="6" placeholder="código de 6 dígitos" autocomplete="one-time-code" ${loginId ? '' : 'hidden'} />
-          <button class="btn primario">${loginId ? 'Entrar' : 'Receber código'}</button>
+        <p class="dica">Diretor e Líder entram com o próprio e-mail e a senha. O Diretor aprova os cadastros; o Líder monta a escala de assistência.</p>
+        <form id="formLogin" class="form-entrar" action="#" method="post" novalidate style="margin-top:10px">
+          <label class="campo">E-mail <input name="email" type="email" autocomplete="username" maxlength="120" required /></label>
+          <label class="campo">Senha<span class="senha-wrap"><input name="senha" type="password" autocomplete="current-password" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+          <button class="btn primario" type="submit">Entrar</button>
         </form>
-        <p id="loginMsg" class="dica" style="margin-top:8px"></p>`;
+        <p id="loginMsg" class="erro" role="alert" style="margin-top:8px"></p>
+        <p class="dica">Esqueceu a senha? No aplicativo do Mac, rode <b>npm run senha -- seu@email</b> para criar uma nova.</p>`;
       $('#formLogin').onsubmit = entrar;
       return;
     }
@@ -860,7 +828,7 @@
       <div class="pendente-item">
         <div class="linha"><b>${esc(c.nome)}</b><span class="chip">${PERFIS[c.perfil]}</span></div>
         <span class="dica">${esc(c.email)} · ${esc(c.telefoneFmt)} · ${esc(c.cidade)}${c.curso ? ` · ${esc(c.curso)}` : ''}${c.faculdade ? ` (${esc(c.faculdade)})` : ''}${c.segmento ? ` · ${esc(c.segmento)}` : ''}</span>
-        <span class="dica">E-mail confirmado ${new Date(c.emailVerificadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+        <span class="dica">${c.apelido ? `Apelido: ${esc(c.apelido)} · ` : ''}Pedido em ${new Date(c.criadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
         ${c.perfil === 'colportor' ? `<label class="dica" style="display:flex;gap:6px;align-items:center">Grupo do líder <select data-lider-para="${c.id}" style="padding:6px 8px;font-size:13px">${opcoesLider}</select></label>` : ''}
         <div class="acoes-pend">
           <button class="btn primario pequeno" data-aprovar="${c.id}">Aprovar</button>
@@ -888,29 +856,77 @@
 
   async function entrar(e) {
     e.preventDefault();
-    const f = new FormData(e.target);
+    const f = e.target;
     const msg = $('#loginMsg');
+    msg.textContent = '';
+    if (!emailOk(f.email.value.trim()) || !f.senha.value) { msg.textContent = 'Informe o e-mail e a senha.'; return; }
     try {
-      if (!loginId) {
-        const r = await post('/api/login', { email: f.get('email') });
-        loginId = r.id;
-        renderDiretor();
-        $('#loginMsg').textContent = r.modoTeste
-          ? `Modo de teste (e-mail não configurado): o código é ${r.codigoTeste}`
-          : 'Se este e-mail for de um Diretor aprovado, o código chegará em instantes.';
-        $('#formLogin input[name=codigo]').focus();
-      } else {
-        await post(`/api/login/${loginId}/verificar`, { codigo: f.get('codigo') });
-        loginId = null;
-        await carregarEu();
-        toast(`Você entrou como ${PERFIS[eu?.gestor?.perfil] || 'gestor'}.`);
-        if (S) render();
-      }
-    } catch (err) {
-      msg.textContent = err.message;
-      if (/novo|Comece/.test(err.message)) { loginId = null; setTimeout(renderDiretor, 1500); }
-    }
+      await post('/api/login', { email: f.email.value.trim(), senha: f.senha.value });
+      await carregarEu();
+      toast(`Você entrou como ${PERFIS[eu?.gestor?.perfil] || 'gestor'}.`);
+      if (S) render();
+    } catch (err) { msg.textContent = err.message; }
   }
+
+  // ---------- Senha: mostrar/ocultar, validar e trocar (nos dois modos) ----------
+  const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+  function conferirNovaSenha(senha, confirmar) {
+    if (senha.length < 8) return 'A senha precisa ter pelo menos 8 caracteres.';
+    if (senha.length > 72) return 'A senha pode ter no máximo 72 caracteres.';
+    if (senha !== confirmar) return 'As senhas não conferem.';
+    return null;
+  }
+  function msgForm(form, texto, ok = false) {
+    const m = form.querySelector('[data-msg]');
+    m.textContent = texto;
+    m.classList.toggle('ok', ok);
+  }
+  async function ocupado(form, fn) {
+    const b = form.querySelector('[type=submit]');
+    const t = b.textContent;
+    b.disabled = true; b.textContent = 'Aguarde…';
+    try { await fn(); } finally { b.disabled = false; b.textContent = t; }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-olho]');
+    if (!b) return;
+    const i = b.parentElement.querySelector('input');
+    const ver = i.type === 'password';
+    i.type = ver ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(ver));
+    b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+    b.title = b.getAttribute('aria-label');
+    b.textContent = ver ? '🙈' : '👁';
+  });
+  $('#btnSenhaMenu').onclick = () => {
+    const f = $('#formSenha');
+    f.reset();
+    msgForm(f, '');
+    // no modo local pede a senha atual (se já tiver); na nuvem quem confere a conta é o login do Supabase
+    const pedeAtual = !SB && Boolean(eu?.gestor?.temSenha);
+    $('#campoSenhaAtual').hidden = !pedeAtual;
+    f.atual.disabled = !pedeAtual;
+    f.email.value = eu?.email || eu?.gestor?.email || '';
+    fecharMenu();
+    $('#dlgSenha').showModal();
+    setTimeout(() => (pedeAtual ? f.atual : f.senha).focus(), 50);
+  };
+  $('#btnSenhaCancelar').onclick = () => $('#dlgSenha').close();
+  $('#formSenha').onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    ocupado(f, async () => {
+      const erro = conferirNovaSenha(f.senha.value, f.confirmar.value);
+      if (erro) { msgForm(f, erro); return; }
+      try {
+        if (SB) { const { error } = await sb.auth.updateUser({ password: f.senha.value }); if (error) throw error; }
+        else { await post('/api/senha', { atual: f.atual.value, senha: f.senha.value, confirmar: f.confirmar.value }); await carregarEu(); }
+        $('#dlgSenha').close();
+        f.reset();
+        toast('🔑 Senha salva. Na próxima vez, entre com o e-mail e esta senha.');
+      } catch (err) { msgForm(f, SB ? erroAuth(err) : err.message); }
+    });
+  };
 
   function renderCursos() {
     $('#listaCursos').innerHTML = [...new Set(S.cursos.map((c) => c.nome))].map((n) => `<option value="${esc(n)}">`).join('');
@@ -1632,7 +1648,7 @@
   }
 
   // ============================================================
-  // Modo nuvem (Supabase): entrar com código de e-mail, cadastro, espera e tempo real
+  // Modo nuvem (Supabase): entrar com e-mail + senha, cadastro, espera e tempo real
   // ============================================================
   function carregarScript(src) {
     return new Promise((ok, falha) => {
@@ -1664,10 +1680,11 @@
       });
     setInterval(carregarPainel, 60000); // garantia, caso o tempo real caia
   }
-  function mostrarLogin() {
+  function mostrarLogin(painel = 'entrar') {
     $('#telaLogin').hidden = false;
     $('#telaAguardando').hidden = true;
-    setTimeout(() => $('#formEntrar').email.focus(), 50);
+    clearInterval(esperaTimer);
+    painelLogin(painel);
   }
   let esperaTimer = null;
   function mostrarAguardando(texto, conferirAprovacao = true) {
@@ -1681,7 +1698,7 @@
       if (eu?.gestor || eu?.colportor) { clearInterval(esperaTimer); $('#telaAguardando').hidden = true; await depoisDoLogin(); toast('✅ Cadastro aprovado! Bem-vindo(a) à equipe.'); }
     }, 20000);
   }
-  // Falha de rede/servidor NÃO derruba o login: tenta de novo sozinho, sem pedir outro código.
+  // Falha de rede/servidor NÃO derruba o login: tenta de novo sozinho, sem pedir a senha de novo.
   let tentativasEu = 0;
   async function depoisDoLogin() {
     $('#telaLogin').hidden = true;
@@ -1711,9 +1728,14 @@
     // ainda não faz parte da equipe: só o cadastro
     document.body.classList.add('sem-acesso');
     mostrarAba('cadastro');
-    const em = $('#formCad').email;
-    em.value = eu.email; em.readOnly = true;
-    $('#btnCadEnviar').textContent = 'Enviar cadastro';
+    const fc = $('#formCad');
+    fc.email.value = eu.email; fc.email.readOnly = true;
+    // traz os dados digitados no "Criar conta"
+    const { data: ses } = await sb.auth.getSession();
+    const md = ses.session?.user?.user_metadata || {};
+    if (!fc.nome.value && md.nome) fc.nome.value = md.nome;
+    if (!fc.apelido.value && md.apelido) fc.apelido.value = md.apelido;
+    if (!fc.telefone.value && md.telefone) fc.telefone.value = md.telefone;
     if (eu.semDiretor) toast('Você é o primeiro: cadastre-se como Diretor para liberar a equipe.', { ms: 9000 });
   }
   // ---------- Modo apresentação (só na DEMONSTRAÇÃO, só o Diretor): vendas fictícias chegando sozinhas ----------
@@ -1740,56 +1762,144 @@
   async function sairDoApp() {
     if (SB && sb) { await sb.auth.signOut(); location.reload(); return; }
     await post('/api/sair');
-    eu = { ...eu, gestor: null, diretor: null }; loginId = null; renderDiretor(); if (S) render();
+    eu = { ...eu, gestor: null, diretor: null }; renderDiretor(); if (S) render();
   }
   $('#btnSairMenu').onclick = sairDoApp;
   $('#btnSairAguardando').onclick = sairDoApp;
 
-  let emailEntrar = '';
-  $('#btnOutroEmail').onclick = () => {
-    const f = $('#formEntrar');
-    f.codigo.hidden = true; f.email.hidden = false; f.email.value = ''; emailEntrar = '';
-    $('#btnEntrar').textContent = 'Receber código'; $('#btnOutroEmail').hidden = true; $('#entrarMsg').textContent = '';
-    $('#loginTexto').textContent = 'Entre com o seu e-mail. Enviaremos um código de 6 dígitos.';
+  // ---------- Entrar com e-mail + senha (Supabase Auth). O app NUNCA guarda a senha: só a sessão do Supabase. ----------
+  const manterConectado = () => store.get('inab-manter', '1') === '1';
+  // "Manter conectado": a sessão fica no aparelho; desmarcado, só até fechar o navegador.
+  const armazemSessao = {
+    getItem: (k) => { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch { return null; } },
+    setItem: (k, v) => {
+      try {
+        const [usar, limpar] = manterConectado() ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
+        usar.setItem(k, v); limpar.removeItem(k);
+      } catch { /* sem armazenamento */ }
+    },
+    removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* ignora */ } },
   };
-  $('#formEntrar').codigo.oninput = (e) => {
-    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
-    if (e.target.value.length === 6) $('#formEntrar').requestSubmit();
-  };
-  $('#formEntrar').onsubmit = async (e) => {
+  const urlDoApp = () => location.origin + location.pathname;
+
+  function erroAuth(err) {
+    const m = String(err?.message || err || '');
+    if (/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos. Se você entrava com código e ainda não tem senha, toque em "Esqueci minha senha".';
+    if (/email not confirmed/i.test(m)) return 'Seu e-mail ainda não foi confirmado. Abra o link que enviamos ou fale com o Diretor.';
+    if (/already registered|already been registered|user_already_exists|already exists/i.test(m)) return 'Este e-mail já tem conta. Use "Entrar" ou "Esqueci minha senha".';
+    if (/rate limit|too many|security purposes/i.test(m)) return 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.';
+    if (/different from the old|same.*password/i.test(m)) return 'A nova senha precisa ser diferente da atual.';
+    if (/password/i.test(m) && /least|short|weak|characters/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.';
+    if (/signups? not allowed|signup.*disabled/i.test(m)) return 'A criação de contas está desativada no momento. Fale com o Diretor.';
+    if (/fetch|network|load failed/i.test(m)) return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+    return m || 'Não foi possível concluir. Tente de novo.';
+  }
+
+  function painelLogin(nome) {
+    const email = ['#formEntrar', '#formCriar', '#formEsqueci'].map((id) => $(id).email.value.trim()).find(Boolean) || '';
+    $$('#telaLogin [data-painel]').forEach((el) => { el.hidden = el.dataset.painel !== nome; });
+    $$('#telaLogin [data-msg]').forEach((m) => { m.textContent = ''; m.classList.remove('ok'); });
+    const f = $(`#telaLogin [data-painel="${nome}"]`);
+    if (f.email && !f.email.value && !f.email.hidden) f.email.value = email; // leva o e-mail de uma tela para a outra
+    setTimeout(() => [...f.querySelectorAll('input')].find((i) => !i.hidden && !i.value && i.type !== 'checkbox')?.focus(), 50);
+  }
+  $$('[data-ir-painel]').forEach((b) => (b.onclick = () => painelLogin(b.dataset.irPainel)));
+  $('#formEntrar').manter.checked = manterConectado();
+
+  $('#formEntrar').onsubmit = (e) => {
     e.preventDefault();
     const f = e.target;
-    const btn = $('#btnEntrar');
-    $('#entrarMsg').textContent = '';
-    btn.disabled = true;
-    try {
-      if (!emailEntrar) {
-        const email = f.email.value.trim().toLowerCase();
-        const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-        if (error) throw error;
-        emailEntrar = email;
-        f.email.hidden = true; f.codigo.hidden = false; f.codigo.value = ''; f.codigo.focus();
-        btn.textContent = 'Entrar';
-        $('#btnOutroEmail').hidden = false;
-        $('#loginTexto').textContent = `Enviamos um código para ${email}. Digite-o abaixo (confira também a caixa de spam).`;
-      } else {
-        const { error } = await sb.auth.verifyOtp({ email: emailEntrar, token: f.codigo.value, type: 'email' });
+    ocupado(f, async () => {
+      const email = f.email.value.trim().toLowerCase();
+      msgForm(f, '');
+      if (!emailOk(email)) { msgForm(f, 'Informe um e-mail válido.'); return; }
+      if (!f.senha.value) { msgForm(f, 'Informe a sua senha.'); return; }
+      store.set('inab-manter', f.manter.checked ? '1' : '0');
+      try {
+        const { error } = await sb.auth.signInWithPassword({ email, password: f.senha.value });
         if (error) throw error;
         await depoisDoLogin();
-      }
-    } catch (err) {
-      const m = String(err.message || err);
-      $('#entrarMsg').textContent = /rate|limit|security purposes/i.test(m) ? 'Muitos pedidos de código. Aguarde um minuto e tente de novo.'
-        : /expired|invalid|token/i.test(m) ? 'Código incorreto ou vencido. Confira ou peça outro.'
-          : m;
-    } finally { btn.disabled = false; }
+        setTimeout(() => { f.senha.value = ''; }, 1500); // depois que o navegador oferecer "salvar senha"
+      } catch (err) { msgForm(f, erroAuth(err)); f.senha.select(); }
+    });
   };
 
-  // Abre direto se houver login salvo. Erro de rede ao renovar o login NÃO pede código de novo: tenta outra vez.
+  $('#formCriar').onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    ocupado(f, async () => {
+      const nome = f.nome.value.replace(/\s+/g, ' ').trim();
+      const apelido = f.apelido.value.replace(/\s+/g, ' ').trim();
+      const telefone = f.telefone.value.replace(/\D/g, '');
+      const email = f.email.value.trim().toLowerCase();
+      const erro = !/[a-zà-ú]{2,}\s+[a-zà-ú]{2,}/i.test(nome) ? 'Informe nome e sobrenome.'
+        : !/^\d{10,13}$/.test(telefone) ? 'Informe o WhatsApp com DDD, ex.: (88) 99999-9999.'
+          : !emailOk(email) ? 'Informe um e-mail válido.'
+            : conferirNovaSenha(f.senha.value, f.confirmar.value);
+      if (erro) { msgForm(f, erro); return; }
+      store.set('inab-manter', '1');
+      try {
+        const { data, error } = await sb.auth.signUp({
+          email, password: f.senha.value,
+          options: { data: { nome, apelido, telefone }, emailRedirectTo: urlDoApp() },
+        });
+        if (error) throw error;
+        if (data.session) { toast('✅ Conta criada! Agora complete o seu cadastro.'); await depoisDoLogin(); setTimeout(() => f.reset(), 1500); return; }
+        if (data.user && !data.user.identities?.length) { msgForm(f, erroAuth('already registered')); return; }
+        msgForm(f, 'Conta criada! Confirme pelo link que enviamos para o seu e-mail e depois entre com a sua senha.', true);
+      } catch (err) { msgForm(f, erroAuth(err)); }
+    });
+  };
+
+  $('#formEsqueci').onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    ocupado(f, async () => {
+      const email = f.email.value.trim().toLowerCase();
+      if (!emailOk(email)) { msgForm(f, 'Informe um e-mail válido.'); return; }
+      try {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: urlDoApp() });
+        if (error) throw error;
+        msgForm(f, 'Pronto! Se este e-mail tiver conta, chega em instantes um link para criar a nova senha (confira também o spam).', true);
+      } catch (err) { msgForm(f, erroAuth(err)); }
+    });
+  };
+
+  $('#formNovaSenha').onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    ocupado(f, async () => {
+      const erro = conferirNovaSenha(f.senha.value, f.confirmar.value);
+      if (erro) { msgForm(f, erro); return; }
+      try {
+        const { error } = await sb.auth.updateUser({ password: f.senha.value });
+        if (error) throw error;
+        toast('🔑 Nova senha salva. Você já está conectado.');
+        await depoisDoLogin();
+        setTimeout(() => f.reset(), 1500);
+      } catch (err) { msgForm(f, erroAuth(err)); }
+    });
+  };
+
+  /** Volta do link do e-mail ("nova senha" ou confirmação): entra com a sessão do link e limpa o endereço. */
+  async function lerRetornoDoEmail() {
+    const p = new URLSearchParams(HASH_INICIAL.slice(1));
+    if (!p.get('access_token') && !p.get('error') && !p.get('error_code')) return null;
+    history.replaceState(null, '', `${location.pathname}${location.search}#${aba}`);
+    if (p.get('error') || p.get('error_code')) {
+      return { erro: /expired/i.test(`${p.get('error_code')} ${p.get('error_description')}`)
+        ? 'O link expirou ou já foi usado. Peça um novo abaixo.' : 'Link inválido. Peça um novo abaixo.' };
+    }
+    const { data, error } = await sb.auth.setSession({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token') || '' });
+    if (error) return { erro: erroAuth(error) };
+    return { tipo: p.get('type'), email: data.session?.user?.email || '' };
+  }
+
+  // Abre direto se houver login salvo. Erro de rede ao renovar o login NÃO pede a senha de novo: tenta outra vez.
   let tentativasSessao = 0;
   async function conferirSessao() {
     const { data, error } = await sb.auth.getSession();
-    const temSalvo = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k));
+    const temSalvo = [localStorage, sessionStorage].some((st) => Object.keys(st).some((k) => /^sb-.*-auth-token$/.test(k)));
     if (!data.session && error && temSalvo && tentativasSessao < 8) {
       tentativasSessao += 1;
       const espera = Math.min(30, 2 ** tentativasSessao);
@@ -1804,13 +1914,18 @@
   async function iniciarNuvem() {
     try {
       await carregarScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js');
-      sb = window.supabase.createClient(SB.url, SB.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
-      await conferirSessao();
-      // se o login vencer de verdade (ex.: saiu em outro aparelho), volta para a tela de código
+      sb = window.supabase.createClient(SB.url, SB.key, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: armazemSessao },
+      });
+      const volta = await lerRetornoDoEmail();
+      if (volta?.erro) { mostrarLogin('esqueci'); msgForm($('#formEsqueci'), volta.erro); }
+      else if (volta?.tipo === 'recovery') { mostrarLogin('nova'); $('#formNovaSenha').email.value = volta.email; }
+      else await conferirSessao();
+      // se o login vencer de verdade (ex.: saiu em outro aparelho), volta para a tela de entrar
       sb.auth.onAuthStateChange((evento, sessao) => { if (evento === 'SIGNED_OUT' || (!sessao && evento !== 'INITIAL_SESSION')) mostrarLogin(); });
     } catch (err) {
       mostrarLogin();
-      $('#entrarMsg').textContent = err.message;
+      msgForm($('#formEntrar'), err.message);
     }
   }
 

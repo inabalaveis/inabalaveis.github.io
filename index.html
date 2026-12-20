@@ -61,7 +61,11 @@
       <button data-aba="cadastro"><span class="mi">👤</span>Cadastro <span id="badgeCad" class="badge" hidden></span></button>
     </nav>
     <button id="btnApresentacao" class="btn" type="button" hidden>▶ Modo apresentação</button>
-    <p class="menu-rodape">Tempo real · valores em R$ <button id="btnSairMenu" class="link" hidden>· Sair</button></p>
+    <div class="menu-conta" id="menuConta" hidden>
+      <button id="btnSenhaMenu" class="btn" type="button">🔑 Trocar senha</button>
+      <button id="btnSairMenu" class="btn" type="button">↩ Sair</button>
+    </div>
+    <p class="menu-rodape">Tempo real · valores em R$</p>
   </aside>
 
   <main>
@@ -318,7 +322,7 @@
     <section id="aba-cadastro" class="aba">
       <div class="duas-colunas cad-layout">
         <div class="cartao" id="cadCartao">
-          <div class="passos"><span data-p="1" class="ativo">1 Perfil</span><span data-p="2">2 Dados</span><span data-p="3">3 E-mail</span><span data-p="4">4 Pronto</span></div>
+          <div class="passos"><span data-p="1" class="ativo">1 Perfil</span><span data-p="2">2 Dados</span><span data-p="3">3 Pronto</span></div>
 
           <div class="cad-passo" data-passo="1">
             <h2>Cadastre-se na equipe Inabaláveis</h2>
@@ -332,8 +336,13 @@
 
           <form class="cad-passo" data-passo="2" id="formCad" novalidate hidden>
             <h2>Seus dados <span id="cadPerfilChip" class="chip"></span></h2>
-            <label>Nome completo <input name="nome" autocomplete="name" required /><span class="erro" data-erro="nome"></span></label>
-            <label>E-mail <input name="email" type="email" autocomplete="email" required /><span class="erro" data-erro="email"></span></label>
+            <label>Nome completo <input name="nome" autocomplete="name" maxlength="80" required /><span class="erro" data-erro="nome"></span></label>
+            <label>Apelido <small class="dica">(como a equipe te chama — opcional)</small><input name="apelido" autocomplete="nickname" maxlength="30" /></label>
+            <label>E-mail <input name="email" type="email" autocomplete="username" maxlength="120" required /><span class="erro" data-erro="email"></span></label>
+            <div id="campoSenhaCad">
+              <label class="campo">Senha <small class="dica">(mínimo 8 caracteres)</small><span class="senha-wrap"><input name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><span class="erro" data-erro="senha"></span>
+              <label class="campo">Confirmar senha<span class="senha-wrap"><input name="confirmarSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><span class="erro" data-erro="confirmarSenha"></span>
+            </div>
             <label>WhatsApp (com DDD) <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(88) 99999-9999" required /><span class="erro" data-erro="telefone"></span></label>
             <label id="campoCurso">Curso <input name="curso" list="listaCursos" placeholder="ex.: Enfermagem" autocomplete="off" /><datalist id="listaCursos"></datalist><span class="erro" data-erro="curso"></span></label>
             <fieldset id="campoSegmento" class="segmentos">
@@ -355,24 +364,11 @@
             <p class="erro" data-erro="geral"></p>
             <div class="dlg-acoes">
               <button type="button" class="btn" data-voltar="1">Voltar</button>
-              <button class="btn primario" id="btnCadEnviar">Enviar código para o e-mail</button>
+              <button class="btn primario" id="btnCadEnviar">Enviar cadastro</button>
             </div>
           </form>
 
-          <form class="cad-passo" data-passo="3" id="formCodigo" hidden>
-            <h2>Confirme seu e-mail</h2>
-            <p>Enviamos um código de 6 dígitos para <b id="cadEmail"></b>.</p>
-            <p id="cadTeste" class="aviso-teste" hidden></p>
-            <input id="cadCodigo" class="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" />
-            <p class="erro" id="cadCodigoErro"></p>
-            <div class="dlg-acoes">
-              <button type="button" class="link" id="btnReenviarCod">Reenviar código</button>
-              <button type="button" class="btn" data-voltar="2">Alterar dados</button>
-              <button class="btn primario">Confirmar</button>
-            </div>
-          </form>
-
-          <div class="cad-passo" data-passo="4" hidden>
+          <div class="cad-passo" data-passo="3" hidden>
             <div class="sucesso">✅</div>
             <h2 id="cadFimTitulo"></h2>
             <p id="cadFimTexto"></p>
@@ -428,20 +424,56 @@
     </form>
   </dialog>
 
-  <!-- Modo nuvem: entrada por código de e-mail e espera da aprovação -->
+  <!-- Modo nuvem: entrada com e-mail + senha (Supabase Auth) e espera da aprovação -->
   <div id="telaLogin" class="tela-login" hidden>
     <div class="cartao login-card">
       <img class="logo-login" src="icones/logo-nome.png" alt="Equipe Inabaláveis" />
       <h1 class="so-leitor">Equipe Inabaláveis</h1>
-      <p class="dica" id="loginTexto">Entre com o seu e-mail. Enviaremos um código de 6 dígitos.</p>
-      <form id="formEntrar" class="form-entrar">
-        <input name="email" type="email" placeholder="seu e-mail" autocomplete="email" required />
-        <input name="codigo" inputmode="numeric" maxlength="6" placeholder="código de 6 dígitos" autocomplete="one-time-code" hidden />
-        <button class="btn primario" id="btnEntrar">Receber código</button>
+
+      <form id="formEntrar" class="form-entrar" data-painel="entrar" action="#" method="post" novalidate>
+        <p class="dica">Entre com o seu e-mail e a sua senha.</p>
+        <label class="campo">E-mail <input name="email" type="email" autocomplete="username" inputmode="email" maxlength="120" required /></label>
+        <label class="campo">Senha<span class="senha-wrap"><input name="senha" type="password" autocomplete="current-password" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+        <label class="manter"><input type="checkbox" name="manter" checked /> Manter conectado</label>
+        <button class="btn primario" id="btnEntrar" type="submit">Entrar</button>
+        <p class="erro" data-msg role="alert"></p>
+        <div class="login-links">
+          <button type="button" class="link" data-ir-painel="esqueci">Esqueci minha senha</button>
+          <button type="button" class="link" data-ir-painel="criar">Criar conta</button>
+        </div>
       </form>
-      <p id="entrarMsg" class="erro"></p>
-      <button class="link" id="btnOutroEmail" type="button" hidden>usar outro e-mail</button>
-      <p class="dica" style="margin-top:10px">Primeira vez? Depois de entrar, você faz o seu cadastro e o Diretor aprova.</p>
+
+      <form id="formCriar" class="form-entrar" data-painel="criar" action="#" method="post" novalidate hidden>
+        <h2>Criar conta</h2>
+        <p class="dica">Depois de criar, você escolhe o seu perfil e o Diretor aprova o acesso.</p>
+        <label class="campo">Nome completo <input name="nome" autocomplete="name" maxlength="80" required /></label>
+        <label class="campo">Apelido <small class="dica">(opcional)</small><input name="apelido" autocomplete="nickname" maxlength="30" /></label>
+        <label class="campo">WhatsApp (com DDD) <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(88) 99999-9999" maxlength="20" required /></label>
+        <label class="campo">E-mail <input name="email" type="email" autocomplete="username" inputmode="email" maxlength="120" required /></label>
+        <label class="campo">Senha <small class="dica">(mínimo 8 caracteres)</small><span class="senha-wrap"><input name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+        <label class="campo">Confirmar senha<span class="senha-wrap"><input name="confirmar" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+        <button class="btn primario" type="submit">Criar conta</button>
+        <p class="erro" data-msg role="alert"></p>
+        <div class="login-links"><button type="button" class="link" data-ir-painel="entrar">Já tenho conta — entrar</button></div>
+      </form>
+
+      <form id="formEsqueci" class="form-entrar" data-painel="esqueci" action="#" method="post" novalidate hidden>
+        <h2>Esqueci minha senha</h2>
+        <p class="dica">Informe o seu e-mail. Enviaremos um link para você criar uma nova senha.</p>
+        <label class="campo">E-mail <input name="email" type="email" autocomplete="username" inputmode="email" maxlength="120" required /></label>
+        <button class="btn primario" type="submit">Enviar link</button>
+        <p class="erro" data-msg role="alert"></p>
+        <div class="login-links"><button type="button" class="link" data-ir-painel="entrar">Voltar para entrar</button></div>
+      </form>
+
+      <form id="formNovaSenha" class="form-entrar" data-painel="nova" action="#" method="post" novalidate hidden>
+        <h2>Crie a sua nova senha</h2>
+        <input name="email" type="email" autocomplete="username" hidden readonly />
+        <label class="campo">Nova senha <small class="dica">(mínimo 8 caracteres)</small><span class="senha-wrap"><input name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+        <label class="campo">Confirmar nova senha<span class="senha-wrap"><input name="confirmar" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+        <button class="btn primario" type="submit">Salvar nova senha</button>
+        <p class="erro" data-msg role="alert"></p>
+      </form>
     </div>
   </div>
   <div id="telaAguardando" class="tela-login" hidden>
@@ -452,6 +484,21 @@
       <button class="link" type="button" id="btnSairAguardando">sair</button>
     </div>
   </div>
+
+  <dialog id="dlgSenha">
+    <form id="formSenha" class="form-entrar" action="#" method="post" novalidate>
+      <h2>Trocar senha</h2>
+      <input name="email" type="email" autocomplete="username" hidden readonly />
+      <div id="campoSenhaAtual"><label class="campo">Senha atual<span class="senha-wrap"><input name="atual" type="password" autocomplete="current-password" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label></div>
+      <label class="campo">Nova senha <small class="dica">(mínimo 8 caracteres)</small><span class="senha-wrap"><input name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+      <label class="campo">Confirmar nova senha<span class="senha-wrap"><input name="confirmar" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
+      <p class="erro" data-msg role="alert"></p>
+      <div class="dlg-acoes">
+        <button type="button" class="btn" id="btnSenhaCancelar">Cancelar</button>
+        <button class="btn primario" type="submit">Salvar senha</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
