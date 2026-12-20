@@ -862,6 +862,7 @@
     if (!emailOk(f.email.value.trim()) || !f.senha.value) { msg.textContent = 'Informe o e-mail e a senha.'; return; }
     try {
       await post('/api/login', { email: f.email.value.trim(), senha: f.senha.value });
+      salvarNoNavegador(f.email.value.trim(), f.senha.value);
       await carregarEu();
       toast(`Você entrou como ${PERFIS[eu?.gestor?.perfil] || 'gestor'}.`);
       if (S) render();
@@ -880,6 +881,14 @@
     const m = form.querySelector('[data-msg]');
     m.textContent = texto;
     m.classList.toggle('ok', ok);
+  }
+  /** Oferece salvar e-mail + senha no gerenciador de senhas do NAVEGADOR (o app não guarda a senha). */
+  async function salvarNoNavegador(email, senha, nome) {
+    try {
+      if (email && senha && window.PasswordCredential && navigator.credentials?.store) {
+        await navigator.credentials.store(new PasswordCredential({ id: email, password: senha, name: nome || email }));
+      }
+    } catch { /* navegador sem suporte (ex.: Safari usa o próprio formulário) */ }
   }
   async function ocupado(form, fn) {
     const b = form.querySelector('[type=submit]');
@@ -921,6 +930,7 @@
       try {
         if (SB) { const { error } = await sb.auth.updateUser({ password: f.senha.value }); if (error) throw error; }
         else { await post('/api/senha', { atual: f.atual.value, senha: f.senha.value, confirmar: f.confirmar.value }); await carregarEu(); }
+        await salvarNoNavegador(f.email.value, f.senha.value);
         $('#dlgSenha').close();
         f.reset();
         toast('🔑 Senha salva. Na próxima vez, entre com o e-mail e esta senha.');
@@ -1818,8 +1828,9 @@
       try {
         const { error } = await sb.auth.signInWithPassword({ email, password: f.senha.value });
         if (error) throw error;
+        salvarNoNavegador(email, f.senha.value);
         await depoisDoLogin();
-        setTimeout(() => { f.senha.value = ''; }, 1500); // depois que o navegador oferecer "salvar senha"
+        setTimeout(() => { f.senha.value = ''; }, 3000); // depois que o navegador oferecer "salvar senha"
       } catch (err) { msgForm(f, erroAuth(err)); f.senha.select(); }
     });
   };
@@ -1844,7 +1855,7 @@
           options: { data: { nome, apelido, telefone }, emailRedirectTo: urlDoApp() },
         });
         if (error) throw error;
-        if (data.session) { toast('✅ Conta criada! Agora complete o seu cadastro.'); await depoisDoLogin(); setTimeout(() => f.reset(), 1500); return; }
+        if (data.session) { salvarNoNavegador(email, f.senha.value, nome); toast('✅ Conta criada! Agora complete o seu cadastro.'); await depoisDoLogin(); setTimeout(() => f.reset(), 3000); return; }
         if (data.user && !data.user.identities?.length) { msgForm(f, erroAuth('already registered')); return; }
         msgForm(f, 'Conta criada! Confirme pelo link que enviamos para o seu e-mail e depois entre com a sua senha.', true);
       } catch (err) { msgForm(f, erroAuth(err)); }
@@ -1874,9 +1885,10 @@
       try {
         const { error } = await sb.auth.updateUser({ password: f.senha.value });
         if (error) throw error;
+        salvarNoNavegador(f.email.value, f.senha.value);
         toast('🔑 Nova senha salva. Você já está conectado.');
         await depoisDoLogin();
-        setTimeout(() => f.reset(), 1500);
+        setTimeout(() => f.reset(), 3000);
       } catch (err) { msgForm(f, erroAuth(err)); }
     });
   };
