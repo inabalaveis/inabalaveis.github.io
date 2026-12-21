@@ -123,6 +123,7 @@
     $('#badgeMenu').textContent = S.cadastrosPendentes || '';
     $('#chipDemo').hidden = !S.demo;
     $('#btnApresentacao').hidden = !(S.demo && eu?.diretor);
+    $('#btnLimparDemo').hidden = !(SB && S.demo && eu?.diretor);
     $('#menuCampanha').textContent = `${S.campanha.nome} · ${S.equipe}`;
     if (eu?.diretor) carregarCadastros();
   }
@@ -809,6 +810,13 @@
     const el = $('#diretorConteudo');
     $('#cardDiretor').hidden = Boolean(SB) && !eu?.gestor;
     $('#menuConta').hidden = !SB && !eu?.gestor;
+    // quem está conectado (nome e perfil) no menu
+    const pessoa = eu?.gestor || eu?.colportor;
+    const perfil = eu?.gestor ? PERFIS[eu.gestor.perfil] : eu?.colportor ? 'Colportor'
+      : eu?.cadastro ? `${PERFIS[eu.cadastro.perfil] || ''} · aguardando aprovação` : '';
+    $('#menuQuem').hidden = !pessoa && !eu?.cadastro;
+    $('#menuQuem').innerHTML = pessoa || eu?.cadastro
+      ? `<b>👤 ${esc((pessoa || eu.cadastro).nome)}</b>${esc(perfil)}${eu?.email ? ` · ${esc(eu.email)}` : ''}` : '';
     if (!eu?.gestor) {
       if (S) renderCursos();
       $('#diretorInfo').textContent = '';
@@ -1772,6 +1780,10 @@
     post('/api/simular', { colportorId: c.id, texto: `vendi ${Math.random() < 0.8 ? 1 : 2}x ${nome} ${pag}`, messageId: `apres-${Date.now()}` }).catch(() => {});
   }
   function proximaVenda() { apresentacao = setTimeout(() => { vendaFicticia(); proximaVenda(); }, 20000); }
+  $('#btnLimparDemo').onclick = async () => {
+    if (!confirm('Apagar TODOS os dados de demonstração (colportores, líderes, vendas, escala e avaliações fictícias)?\n\nFicam: você (Diretor), os produtos, as metas de bolsa por curso e os locais.\n\nIsso não pode ser desfeito.')) return;
+    try { await post('/api/limpar-demonstracao'); toast('🧹 Pronto! Dados de demonstração apagados.'); } catch (e) { toast(e.message); }
+  };
   $('#btnApresentacao').onclick = () => {
     const b = $('#btnApresentacao');
     if (apresentacao) { clearTimeout(apresentacao); apresentacao = null; b.textContent = '▶ Modo apresentação'; toast('Modo apresentação pausado.'); return; }

@@ -736,6 +736,10 @@ input.invalido { border-color: var(--bad); }
 .login-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .form-entrar .ok { color: var(--ok); }
 #dlgSenha .form-entrar { margin-top: 0; }
+.menu-quem { margin: auto 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--chip, rgba(0,0,0,.05)); font-size: 13px; line-height: 1.35; }
+.menu-quem b { display: block; font-size: 14px; }
+.menu-quem:not([hidden]) + .menu-conta { margin-top: 0; }
+#btnApresentacao:not([hidden]) + .menu-quem { margin-top: 0; }
 .menu-conta { display: flex; gap: 8px; margin: auto 0 10px; }
 .menu-conta .btn { flex: 1; font-size: 13px; padding-left: 8px; padding-right: 8px; }
 .menu-conta:not([hidden]) ~ .menu-rodape { margin-top: 0; }
@@ -745,6 +749,8 @@ body.sem-acesso #aba-cadastro .col-dir, body.sem-acesso .btn-menu#btnMenu { disp
 
 /* Modo apresentação (demonstração) */
 #btnApresentacao { margin-top: auto; margin-bottom: 10px; width: 100%; }
+#btnLimparDemo { margin-bottom: 10px; width: 100%; }
+#btnLimparDemo:not([hidden]) + .menu-quem { margin-top: 0; }
 #btnApresentacao:not([hidden]) + .menu-rodape { margin-top: 0; }
 
 /* Mensagem do Diretor para a equipe */
