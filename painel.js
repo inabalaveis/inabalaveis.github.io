@@ -129,7 +129,10 @@
     const m = S.meta;
     anel($('#pAnelMeta'), m.pct, 'meta');
     $('#pMetaPct').textContent = m.metaValor ? `${(m.pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—';
-    $('#pMetaSub').textContent = m.metaValor ? `${brl0(m.realizado)} de ${brl0(m.metaValor)} · projeção ${Math.round(m.projecaoPct * 100)}%` : 'defina as metas em Minha meta';
+    $('#pMetaSub').textContent = m.metaValor
+      ? `${brl0(m.realizado)} de ${brl0(m.metaValor)} · projeção ${Math.round(m.projecaoPct * 100)}%`
+        + (m.origemMeta === 'fixa' && m.somaMetas ? ` · ${Math.round(m.pctSoma * 100)}% da soma dos colportores (${brl0(m.somaMetas)})` : '')
+      : 'defina as metas em Minha meta';
     // quem já relatou vendas hoje (não existe fechamento; lembrete às 20h)
     const total = S.colportores.length;
     const relataram = S.colportores.filter((c) => c.hoje.vendas > 0).length;

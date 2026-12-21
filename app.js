@@ -202,6 +202,7 @@
   }
 
   let editandoMeta = false;
+  const dataBr = (d) => d.split('-').reverse().join('/');
   function renderMetaPessoal(c) {
     const m = c.meta;                         // null | {definida:false, opcaoBolsa} | {definida:true, ...}
     const bolsa = m?.opcaoBolsa;
@@ -220,11 +221,13 @@
       const tipo = m?.definida ? m.tipo : (bolsa ? 'bolsa' : 'propria');
       form.tipo.value = bolsa ? tipo : 'propria';
       form.metaValor.value = m?.definida && m.tipo === 'propria' ? String(m.valor).replace('.', ',') : '';
-      form.diasTrabalho.value = m?.definida ? m.dias : '';
+      form.ate.min = S.hoje;
+      form.ate.max = S.campanha.fim || '';
+      form.ate.value = m?.definida && m.ate ? m.ate : '';
       atualizarCampoValor();
     }
     if (!m?.definida) {
-      $('#metaResumo').innerHTML = `<p class="dica">${bolsa ? 'Quer bater a bolsa do seu curso? Escolha abaixo e informe quantos dias vai trabalhar.' : 'Defina sua meta da campanha e quantos dias vai trabalhar.'} O app calcula quanto precisa vender por dia.</p>`;
+      $('#metaResumo').innerHTML = `<p class="dica">${bolsa ? 'Quer bater a bolsa do seu curso? Escolha abaixo e informe até que data vai colportar.' : 'Defina sua meta da campanha e até que data vai colportar.'} O app calcula quanto precisa vender por dia.</p>`;
       return;
     }
     $('#metaResumo').innerHTML = `
@@ -234,7 +237,9 @@
         <div>Meta<b>${brl(m.valor)}</b></div>
         <div>Realizado (colportor)<b>${brl(m.realizado)} · ${pct(m.pct)}</b><small>público ${brl(m.realizadoPublico)}</small></div>
         <div>Falta<b>${brl(m.falta)}</b></div>
-        <div>Dias trabalhados<b>${m.diasTrabalhados} de ${m.dias}</b></div>
+        ${m.ate
+          ? `<div>Colporto até<b>${dataBr(m.ate)}</b><small>${m.encerrou ? 'período encerrado' : `faltam ${m.diasRestantes} dia${m.diasRestantes === 1 ? '' : 's'} de trabalho (sem sábados)`}</small></div>`
+          : `<div>Dias trabalhados<b>${m.diasTrabalhados} de ${m.dias}</b><small>toque em editar e informe até que data vai colportar</small></div>`}
         <div>Preciso vender por dia<b>${m.falta ? brl(m.necessarioPorDia) : 'Meta batida 🎉'}</b></div>
       </div>`;
   }
@@ -253,7 +258,7 @@
     const f = new FormData(e.target);
     try {
       await post(`/api/colportores/${colportorId}/meta`, {
-        tipo: f.get('tipo') || 'propria', metaValor: f.get('metaValor'), diasTrabalho: f.get('diasTrabalho'),
+        tipo: f.get('tipo') || 'propria', metaValor: f.get('metaValor'), ate: f.get('ate'),
       });
       editandoMeta = false;
       e.target.dataset.para = '';
@@ -335,7 +340,7 @@
     $('#listaRanking').innerHTML = rk.map((r) => {
       const detalhe = bolsa
         ? (r.pct != null
-          ? `${brl(r.realizado)} de ${brl(r.meta)} (colportor)${r.tipo === 'bolsa' ? ` · bolsa ${esc(r.curso)}${r.faculdade ? ` (${esc(r.faculdade)})` : ''}` : ' · meta própria'}`
+          ? `${brl(r.realizado)} de ${brl(r.meta)} (colportor)${r.tipo === 'bolsa' ? ` · bolsa ${esc(r.curso)}${r.faculdade ? ` (${esc(r.faculdade)})` : ''}` : ' · meta própria'}${r.ate ? ` · até ${dataBr(r.ate)}` : ''}`
           : `${brl(r.realizado)} (colportor) · ainda não definiu a meta`)
         : `${esc(r.regiao)}${r.segmento ? ` · ${esc(r.segmento)}` : ''} · ${r.vendas} vendas · colportor ${brl(r.valor)}`;
       return `
@@ -389,13 +394,17 @@
       $('#kpisMeta').innerHTML = ''; $('#graficoMeta').innerHTML = '';
       return;
     }
-    $('#metaTitulo').textContent = `Meta da campanha — ${brl0(m.metaValor)}${m.origemMeta === 'soma' ? ` (soma das metas de ${m.comMeta} colportor${m.comMeta === 1 ? '' : 'es'})` : ''}`;
+    const nCol = `${m.comMeta} colportor${m.comMeta === 1 ? '' : 'es'}`;
+    $('#metaTitulo').textContent = m.origemMeta === 'soma'
+      ? `Meta da campanha — ${brl0(m.metaValor)} (soma das metas de ${nCol})`
+      : `Meta da equipe — ${brl0(m.metaValor)} (preço colportor)`;
     $('#barraReal').style.width = `${Math.min(100, m.pct * 100)}%`;
     $('#barraProj').style.width = `${Math.min(100, m.projecaoPct * 100)}%`;
     $('#legendaMeta').innerHTML = `
       <span>Realizado <b>${brl(m.realizado)}</b> colportor (${pct(m.pct)}) · ${brl(m.realizadoPublico)} público</span>
       <span>Projeção no ritmo atual <b>${brl0(m.projecao)}</b> (${pct(m.projecaoPct)})</span>
-      <span>Dia <b>${m.diasDecorridos}</b> de ${m.diasTotais}</span>`;
+      <span>Dia <b>${m.diasDecorridos}</b> de ${m.diasTotais}</span>
+      ${m.origemMeta === 'fixa' ? `<span>Soma das metas dos colportores <b>${m.somaMetas ? brl0(m.somaMetas) : '—'}</b>${m.somaMetas ? ` (${pct(m.pctSoma)} · ${nCol})` : ' (nenhum colportor definiu ainda)'}</span>` : ''}`;
     const atinge = m.projecao >= m.metaValor;
     kpis($('#kpisMeta'), [
       ['Ritmo atual', `${brl0(m.ritmoDiario)}/dia`, 'média da equipe'],
@@ -408,7 +417,7 @@
 
   function grafico(m) {
     const W = 800; const H = 260; const pl = 84; const pr = 16; const pt = 16; const pb = 28;
-    const bruto = Math.max(m.metaValor, m.projecao, m.realizado) * 1.05;
+    const bruto = Math.max(m.metaValor, m.origemMeta === 'fixa' ? m.somaMetas || 0 : 0, m.projecao, m.realizado) * 1.05;
     const mag = 10 ** Math.floor(Math.log10(bruto / 4));
     const passo = Math.ceil(bruto / 4 / mag) * mag;   // divisões "redondas"
     const ymax = passo * 4;
@@ -424,7 +433,9 @@
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendas acumuladas comparadas à meta">
       ${ticks.map((t) => `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="${linha}"/><text x="${pl - 8}" y="${y(t) + 4}" text-anchor="end">${brl0(t)}</text>`).join('')}
       <line x1="${x(0)}" y1="${y(0)}" x2="${x(m.diasTotais - 1)}" y2="${y(m.metaValor)}" stroke="${muted}" stroke-dasharray="2 4" stroke-width="1.5"/>
-      <text x="${x(m.diasTotais - 1)}" y="${y(m.metaValor) - 6}" text-anchor="end">meta</text>
+      <text x="${x(m.diasTotais - 1)}" y="${y(m.metaValor) - 6}" text-anchor="end">${m.origemMeta === 'fixa' ? 'meta da equipe' : 'meta'}</text>
+      ${m.origemMeta === 'fixa' && m.somaMetas ? `<line x1="${x(0)}" y1="${y(0)}" x2="${x(m.diasTotais - 1)}" y2="${y(m.somaMetas)}" stroke="${muted}" stroke-dasharray="8 4" stroke-width="1.5" opacity=".7"/>
+      <text x="${x(m.diasTotais - 1)}" y="${y(m.somaMetas) + 16}" text-anchor="end">soma dos colportores</text>` : ''}
       <line x1="${x(ult)}" y1="${y(ultV)}" x2="${x(m.diasTotais - 1)}" y2="${y(m.projecao)}" stroke="${cor}" stroke-dasharray="6 5" stroke-width="2" opacity=".6"/>
       <text x="${x(m.diasTotais - 1)}" y="${y(m.projecao) + 16}" text-anchor="end">projeção</text>
       <polyline points="${real}" fill="none" stroke="${cor}" stroke-width="3" stroke-linejoin="round"/>
