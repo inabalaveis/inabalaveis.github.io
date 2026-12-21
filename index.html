@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=09d00d8205" />
+  <link rel="stylesheet" href="style.css?v=5fe9cc71d1" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* tema claro é o padrão; o escuro só se a pessoa escolher */ (function () { var t = null; try { t = localStorage.getItem('tema'); } catch (e) {} if (t !== 'escuro') document.documentElement.dataset.tema = 'claro'; })();</script>
 </head>
@@ -324,7 +324,7 @@
     <section id="aba-cadastro" class="aba">
       <div class="duas-colunas cad-layout">
         <div class="cartao" id="cadCartao">
-          <div class="passos"><span data-p="1" class="ativo">1 Perfil</span><span data-p="2">2 Dados</span><span data-p="3">3 Pronto</span></div>
+          
 
           <div class="cad-passo" data-passo="1">
             <h2>Cadastre-se na equipe Inabaláveis</h2>
@@ -337,36 +337,68 @@
           </div>
 
           <form class="cad-passo" data-passo="2" id="formCad" novalidate hidden>
-            <h2>Seus dados <span id="cadPerfilChip" class="chip"></span></h2>
-            <label>Nome completo <input name="nome" autocomplete="name" maxlength="80" required /><span class="erro" data-erro="nome"></span></label>
-            <label>Apelido <small class="dica">(como a equipe te chama — opcional)</small><input name="apelido" autocomplete="nickname" maxlength="30" /></label>
-            <label>E-mail <input name="email" type="email" autocomplete="username" maxlength="120" required /><span class="erro" data-erro="email"></span></label>
-            <div id="campoSenhaCad">
-              <label class="campo">Senha <small class="dica">(mínimo 8 caracteres)</small><span class="senha-wrap"><input name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><span class="erro" data-erro="senha"></span>
-              <label class="campo">Confirmar senha<span class="senha-wrap"><input name="confirmarSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><span class="erro" data-erro="confirmarSenha"></span>
-            </div>
-            <label>WhatsApp (com DDD) <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(88) 99999-9999" required /><span class="erro" data-erro="telefone"></span></label>
-            <label id="campoCurso">Curso <input name="curso" list="listaCursos" placeholder="ex.: Enfermagem" autocomplete="off" /><datalist id="listaCursos"></datalist><span class="erro" data-erro="curso"></span></label>
-            <fieldset id="campoSegmento" class="segmentos">
-              <legend>Segmento</legend>
-              <div class="opcoes-seg">
-                <label><input type="radio" name="segmento" value="Casa em casa" /> 🏠 Casa em casa</label>
-                <label><input type="radio" name="segmento" value="Indicação" /> 🤝 Indicação</label>
-                <label><input type="radio" name="segmento" value="Agendista" /> 📅 Agendista</label>
-                <label><input type="radio" name="segmento" value="Palestrante" /> 🎤 Palestrante</label>
-                <label><input type="radio" name="segmento" value="Igrejas evangélicas" /> ⛪ Igrejas evangélicas</label>
-                <label><input type="radio" name="segmento" value="Comércio" /> 🏪 Comércio</label>
+            <div class="cad-progresso"><span id="cadPassoTxt"></span><span id="cadPerfilChip" class="chip"></span><div class="cad-barra"><div id="cadBarra"></div></div></div>
+
+            <div class="cad-tela" data-tela="dados">
+              <h2>Seus dados</h2>
+              <label>Nome completo <input name="nome" autocomplete="name" maxlength="80" required /><span class="erro" data-erro="nome"></span></label>
+              <label>Apelido <small class="dica">(como a equipe te chama — opcional)</small><input name="apelido" autocomplete="nickname" maxlength="30" /></label>
+              <label>E-mail <input name="email" type="email" autocomplete="username" maxlength="120" required /><span class="erro" data-erro="email"></span></label>
+              <div id="campoSenhaCad">
+                <label class="campo">Senha <small class="dica">(mínimo 8 caracteres)</small><span class="senha-wrap"><input name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><span class="erro" data-erro="senha"></span>
+                <label class="campo">Confirmar senha<span class="senha-wrap"><input name="confirmarSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="olho" data-olho aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><span class="erro" data-erro="confirmarSenha"></span>
               </div>
-              <span class="erro" data-erro="segmento"></span>
-            </fieldset>
-            <label id="campoFaculdade">Faculdade <input name="faculdade" list="listaFaculdades" placeholder="ex.: UNIAENE, FAAMA, UNASP II…" autocomplete="off" /><datalist id="listaFaculdades"></datalist><span class="erro" data-erro="faculdade"></span></label>
-            <label id="campoCidade">Cidade <input name="cidade" list="listaCidades" autocomplete="address-level2" placeholder="ex.: Fortaleza" required /><span class="erro" data-erro="cidade"></span></label>
-            <label id="campoLocal" hidden>Cidade ou bairro onde vai colportar <select name="localId"></select><span class="erro" data-erro="local"></span></label>
-            <datalist id="listaCidades"></datalist>
+              <label>WhatsApp (com DDD) <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(88) 99999-9999" required /><span class="erro" data-erro="telefone"></span></label>
+            </div>
+
+            <div class="cad-tela" data-tela="curso" hidden>
+              <h2>Seu curso</h2>
+              <p class="dica">É pelo curso e pela faculdade que o app encontra a meta da sua bolsa.</p>
+              <label>Curso <input name="curso" list="listaCursos" placeholder="ex.: Pedagogia" autocomplete="off" /><datalist id="listaCursos"></datalist><span class="erro" data-erro="curso"></span></label>
+              <label>Faculdade <input name="faculdade" list="listaFaculdades" placeholder="ex.: UNIAENE, FAAMA, UNASP II…" autocomplete="off" /><datalist id="listaFaculdades"></datalist><span class="erro" data-erro="faculdade"></span></label>
+            </div>
+
+            <div class="cad-tela" data-tela="segmento" hidden>
+              <h2>Seu segmento</h2>
+              <fieldset id="campoSegmento" class="segmentos">
+                <legend class="dica">Como você vai trabalhar?</legend>
+                <div class="opcoes-seg">
+                  <label><input type="radio" name="segmento" value="Casa em casa" /> 🏠 Casa em casa</label>
+                  <label><input type="radio" name="segmento" value="Indicação" /> 🤝 Indicação</label>
+                  <label><input type="radio" name="segmento" value="Agendista" /> 📅 Agendista</label>
+                  <label><input type="radio" name="segmento" value="Palestrante" /> 🎤 Palestrante</label>
+                  <label><input type="radio" name="segmento" value="Igrejas evangélicas" /> ⛪ Igrejas evangélicas</label>
+                  <label><input type="radio" name="segmento" value="Comércio" /> 🏪 Comércio</label>
+                </div>
+                <span class="erro" data-erro="segmento"></span>
+              </fieldset>
+            </div>
+
+            <div class="cad-tela" data-tela="local" hidden>
+              <h2 id="localTitulo">Onde você vai colportar</h2>
+              <label id="campoLocal" hidden>Cidade ou bairro <select name="localId"></select></label>
+              <label id="campoCidade">Cidade <input name="cidade" list="listaCidades" autocomplete="address-level2" placeholder="ex.: Fortaleza" /></label>
+              <span class="erro" data-erro="cidade"></span>
+              <datalist id="listaCidades"></datalist>
+            </div>
+
+            <div class="cad-tela" data-tela="meta" hidden>
+              <h2>Sua meta</h2>
+              <div class="opcoes-meta">
+                <label id="cadOpBolsa" class="op-meta"><input type="radio" name="metaTipo" value="bolsa" /> <span>🎓 Bater a bolsa do meu curso<small id="cadOpBolsaTxt"></small></span></label>
+                <label class="op-meta"><input type="radio" name="metaTipo" value="propria" /> <span>🎯 Outra meta<small>Eu escolho o valor</small></span></label>
+              </div>
+              <p id="cadSemBolsa" class="dica" hidden></p>
+              <label id="cadCampoValor" hidden>Minha meta (R$) <input name="metaValor" inputmode="decimal" placeholder="ex.: 15.000" /></label>
+              <label>Vou colportar até <input name="ate" type="date" /></label>
+              <p id="cadPorDia" class="dica"></p>
+              <span class="erro" data-erro="meta"></span>
+            </div>
+
             <p class="erro" data-erro="geral"></p>
             <div class="dlg-acoes">
-              <button type="button" class="btn" data-voltar="1">Voltar</button>
-              <button class="btn primario" id="btnCadEnviar">Enviar cadastro</button>
+              <button type="button" class="btn" id="btnCadVoltar">Voltar</button>
+              <button class="btn primario" id="btnCadEnviar">Continuar</button>
             </div>
           </form>
 
@@ -505,7 +537,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=ff3091c969"></script>
-  <script src="painel.js?v=c1158cdbd4"></script>
+  <script src="app.js?v=dc39d3e3fd"></script>
+  <script src="painel.js?v=a3166408d8"></script>
 </body>
 </html>

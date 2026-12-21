@@ -79,6 +79,7 @@
     document.dispatchEvent(new CustomEvent('inab:estado', { detail: S }));
   }
   function receberAviso(a) {
+    if (soColportor() && a?.tipo === 'cadastro') return; // aviso de cadastro é para a liderança
     document.dispatchEvent(new CustomEvent('inab:aviso', { detail: a }));
     toast(a.painel, { festa: true, ms: 9000 });
   }
@@ -100,8 +101,20 @@
   }
 
   // ---------- Render ----------
+  // Colportor: só o painel dele e o ranking geral. O resto é de Diretor e Líder/Caixa.
+  const ABAS_COLPORTOR = ['colportor', 'ranking'];
+  const soColportor = () => Boolean(S?.soColportor || (eu?.colportor && !eu?.gestor));
   function render() {
     if (!S) return;
+    document.body.classList.toggle('so-colportor', soColportor());
+    if (soColportor()) {
+      if (!ABAS_COLPORTOR.includes(aba)) { mostrarAba('colportor'); return; }
+      $('#campanha').textContent = new Date(S.hoje + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+      if (!S.colportores.some((x) => x.id === colportorId)) colportorId = S.colportores[0]?.id;
+      renderColportor();
+      renderRanking();
+      return;
+    }
     const c = S.campanha;
     $('#campanha').textContent = new Date(S.hoje + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
     if (!S.colportores.some((x) => x.id === colportorId)) colportorId = S.colportores[0]?.id;
@@ -172,9 +185,9 @@
     const pos = S.rankingHoje.find((r) => r.colportorId === c.id);
     kpis($('#kpisColportor'), [
       ['Vendido hoje (colportor)', brl(c.hoje.valor), `público ${brl(c.hoje.valorPublico)} · ${c.hoje.vendas} vendas`],
-      ['Pódio hoje', pos?.valorPublico ? `${pos.pos}º` : '—', pos?.valorPublico && pos.pos <= 3 ? 'no pódio 🏆 (venda ao público)' : `de ${S.colportores.length} · venda ao público`],
+      ['Pódio hoje', pos?.valorPublico ? `${pos.pos}º` : '—', pos?.valorPublico && pos.pos <= 3 ? 'no pódio 🏆 (venda ao público)' : `de ${S.totalColportores ?? S.colportores.length} · venda ao público`],
       ['Campanha (colportor)', brl(c.campanha.valor), `público ${brl(c.campanha.valorPublico)} · ${c.campanha.vendas} vendas`],
-      ['Média da equipe hoje', brl0(S.kpis.valorHoje / Math.max(1, S.colportores.length)), ''],
+      ['Média da equipe hoje', brl0(S.kpis.valorHoje / Math.max(1, S.totalColportores ?? S.colportores.length)), ''],
     ]);
     renderMetaPessoal(c);
     $('#fechColportor').outerHTML = `<span id="fechColportor">${chipRelato(c)}</span>`;
@@ -339,13 +352,15 @@
 
     const max = Math.max(bolsa ? 1 : 0.01, ...rk.map(principal));
     $('#listaRanking').innerHTML = rk.map((r) => {
-      const detalhe = bolsa
+      const detalhe = S.soColportor
+        ? (bolsa ? (r.pct != null ? 'da própria meta' : 'ainda não definiu a meta') : `${r.segmento ? `${esc(r.segmento)} · ` : ''}${r.vendas} vendas`)
+        : bolsa
         ? (r.pct != null
           ? `${brl(r.realizado)} de ${brl(r.meta)} (colportor)${r.tipo === 'bolsa' ? ` · bolsa ${esc(r.curso)}${r.faculdade ? ` (${esc(r.faculdade)})` : ''}` : ' · meta própria'}${r.ate ? ` · até ${dataBr(r.ate)}` : ''}`
           : `${brl(r.realizado)} (colportor) · ainda não definiu a meta`)
         : `${esc(r.regiao)}${r.segmento ? ` · ${esc(r.segmento)}` : ''} · ${r.vendas} vendas · colportor ${brl(r.valor)}`;
       return `
-      <li>
+      <li class="${r.colportorId === eu?.colportor?.id ? 'sou-eu' : ''}">
         <span class="pos">${r.pos}º</span>
         <div><b>${esc(r.nome)}</b> <span class="dica">· ${detalhe}</span>
           <div class="barra-r" style="width:${Math.min(100, (principal(r) / max) * 100)}%"></div></div>
@@ -702,56 +717,139 @@
     'Piquet Carneiro', 'Quixadá', 'Quixelô', 'Quixeré', 'Russas', 'Saboeiro', 'Senador Pompeu', 'Solonópole', 'Tauá', 'Várzea Alegre'];
   $('#listaCidades').innerHTML = CIDADES.map((c) => `<option value="${c}">`).join('');
   let cad = { perfil: null, id: null };
+  // Cadastro em telas: colportor passa por dados → curso → segmento → local → meta; gestores, dados → cidade.
+  const TELAS = { colportor: ['dados', 'curso', 'segmento', 'local', 'meta'], lider: ['dados', 'local'], diretor: ['dados', 'local'] };
+  const TELA_DO_ERRO = { nome: 'dados', apelido: 'dados', email: 'dados', senha: 'dados', confirmarSenha: 'dados', telefone: 'dados', curso: 'curso', faculdade: 'curso', segmento: 'segmento', cidade: 'local', meta: 'meta' };
+  let telaAtual = 0;
+  let opcoes = null;
+  const telas = () => TELAS[cad.perfil] || ['dados'];
+
+  async function carregarOpcoes() {
+    if (opcoes) return opcoes;
+    try { const r = await chamar('/api/opcoes-cadastro'); if (r.ok) opcoes = await r.json(); } catch { /* segue sem a lista */ }
+    opcoes ??= { cursos: [], locais: [], campanha: {}, hoje: '' };
+    $('#listaCursos').innerHTML = [...new Set(opcoes.cursos.map((c) => c.nome))].map((n) => `<option value="${esc(n)}">`).join('');
+    $('#listaFaculdades').innerHTML = [...new Set(opcoes.cursos.map((c) => c.faculdade).filter(Boolean))].map((n) => `<option value="${esc(n)}">`).join('');
+    return opcoes;
+  }
+  function bolsaDoCurso() {
+    const f = $('#formCad');
+    const cur = semAcento(f.curso.value); const fac = semAcento(f.faculdade.value);
+    const doCurso = (opcoes?.cursos || []).filter((c) => semAcento(c.nome) === cur);
+    return doCurso.find((c) => semAcento(c.faculdade) === fac) || doCurso.find((c) => !c.faculdade) || null;
+  }
+  const diasUteis = (de, ate) => { let n = 0; for (let d = new Date(`${de}T12:00:00Z`), f = new Date(`${ate}T12:00:00Z`); d <= f; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() !== 6) n += 1; return n; };
+  function atualizarMetaCad() {
+    const f = $('#formCad');
+    const b = bolsaDoCurso();
+    $('#cadOpBolsa').hidden = !b;
+    $('#cadOpBolsaTxt').textContent = b ? `${b.nome}${b.faculdade ? ` (${b.faculdade})` : ''}: ${brl0(b.metaBolsa)}` : '';
+    $('#cadSemBolsa').hidden = Boolean(b);
+    $('#cadSemBolsa').textContent = `O curso "${f.curso.value}"${f.faculdade.value ? ` (${f.faculdade.value})` : ''} ainda não tem meta de bolsa cadastrada. Escolha a sua própria meta.`;
+    if (!b && f.metaTipo.value === 'bolsa') f.metaTipo.value = 'propria';
+    if (!f.metaTipo.value) f.metaTipo.value = b ? 'bolsa' : 'propria';
+    $('#cadCampoValor').hidden = f.metaTipo.value !== 'propria';
+    const valor = f.metaTipo.value === 'bolsa' ? b?.metaBolsa : Number(String(f.metaValor.value).replace(/\./g, '').replace(',', '.'));
+    const hoje = opcoes?.hoje || S?.hoje || '';
+    const dias = f.ate.value && hoje && f.ate.value >= hoje ? diasUteis(hoje, f.ate.value) : 0;
+    $('#cadPorDia').textContent = valor > 0 && dias ? `São ${dias} dias de trabalho (sem sábados): precisa vender cerca de ${brl0(valor / dias)} por dia.` : '';
+  }
+  $$('#formCad input[name=metaTipo]').forEach((r) => (r.onchange = atualizarMetaCad));
+  $('#formCad').metaValor.oninput = atualizarMetaCad;
+  $('#formCad').ate.onchange = atualizarMetaCad;
+
+  function prepararTela(nome) {
+    const f = $('#formCad');
+    if (nome === 'local') {
+      const col = cad.perfil === 'colportor';
+      const locs = col ? (opcoes?.locais || []) : [];
+      $('#localTitulo').textContent = col ? 'Onde você vai colportar' : 'Sua cidade';
+      $('#campoLocal').hidden = !locs.length;
+      $('#campoCidade').firstChild.textContent = locs.length ? 'Ou digite a cidade ' : 'Cidade ';
+      if (locs.length && !f.localId.options.length) {
+        const grupos = { cidade: 'Cidades', bairro: 'Bairros de Fortaleza' };
+        f.localId.innerHTML = '<option value="">Escolha…</option>' + Object.entries(grupos).map(([t, rot]) => {
+          const itens = locs.filter((l) => l.tipo === t);
+          return itens.length ? `<optgroup label="${rot}">${itens.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</optgroup>` : '';
+        }).join('');
+      }
+    }
+    if (nome === 'meta') {
+      if (opcoes?.hoje) f.ate.min = opcoes.hoje;
+      if (opcoes?.campanha?.fim) f.ate.max = opcoes.campanha.fim;
+      atualizarMetaCad();
+    }
+  }
+  function mostrarTela(i) {
+    const lista = telas();
+    telaAtual = Math.max(0, Math.min(i, lista.length - 1));
+    const nome = lista[telaAtual];
+    prepararTela(nome);
+    $$('#formCad .cad-tela').forEach((el) => { el.hidden = el.dataset.tela !== nome; });
+    const total = lista.length + 1; // + a escolha do perfil
+    $('#cadPassoTxt').textContent = `Passo ${telaAtual + 2} de ${total}`;
+    $('#cadBarra').style.width = `${((telaAtual + 2) / total) * 100}%`;
+    $('#btnCadEnviar').textContent = telaAtual === lista.length - 1 ? 'Enviar cadastro' : 'Continuar';
+    setTimeout(() => [...$(`#formCad .cad-tela[data-tela="${nome}"]`).querySelectorAll('input:not([type=radio]):not([readonly]), select')].find((x) => !x.closest('[hidden]') && !x.value)?.focus(), 50);
+    window.scrollTo({ top: 0 });
+  }
+  function errosDaTela(nome) {
+    const f = $('#formCad'); const e = {};
+    if (nome === 'dados') {
+      if (!/[a-zà-ú]{2,}\s+[a-zà-ú]{2,}/i.test(f.nome.value)) e.nome = 'Informe nome e sobrenome.';
+      if (!/^\S+@\S+\.\S+$/.test(f.email.value.trim())) e.email = 'E-mail inválido.';
+      if (f.telefone.value.replace(/\D/g, '').length < 10) e.telefone = 'Informe o WhatsApp com DDD, ex.: (88) 99999-9999.';
+    }
+    if (nome === 'curso') {
+      if (f.curso.value.trim().length < 2) e.curso = 'Informe o seu curso.';
+      if (f.faculdade.value.trim().length < 2) e.faculdade = 'Informe a sua faculdade.';
+    }
+    if (nome === 'segmento' && !f.segmento.value) e.segmento = 'Escolha o seu segmento.';
+    if (nome === 'local' && !f.localId.value && f.cidade.value.trim().length < 2) e.cidade = cad.perfil === 'colportor' ? 'Escolha na lista ou digite a cidade.' : 'Informe a cidade.';
+    if (nome === 'meta') {
+      if (f.metaTipo.value === 'propria' && !(Number(String(f.metaValor.value).replace(/\./g, '').replace(',', '.')) > 0)) e.meta = 'Informe o valor da sua meta.';
+      else if (!f.ate.value) e.meta = 'Informe até que data vai colportar.';
+    }
+    return e;
+  }
 
   function passo(n) {
     $$('.cad-passo').forEach((el) => { el.hidden = Number(el.dataset.passo) !== n; });
-    $$('.passos span').forEach((el) => {
-      const p = Number(el.dataset.p);
-      el.classList.toggle('ativo', p === n);
-      el.classList.toggle('feito', p < n);
-    });
-    const foco = { 2: '#formCad input[name=nome]' }[n];
-    if (foco) setTimeout(() => $(foco).focus(), 50);
   }
-  $$('.perfil').forEach((b) => (b.onclick = () => {
+  $$('.perfil').forEach((b) => (b.onclick = async () => {
     cad.perfil = b.dataset.perfil;
     $('#cadPerfilChip').textContent = PERFIS[cad.perfil];
-    $('#campoCurso').hidden = cad.perfil !== 'colportor';
-    $('#campoFaculdade').hidden = cad.perfil !== 'colportor';
-    $('#campoSegmento').hidden = cad.perfil !== 'colportor';
-    // colportor escolhe a cidade/bairro entre os locais cadastrados pelo Diretor
-    const locs = S ? S.locais.filter((l) => l.tipo !== 'sede') : [];
-    const usarLista = cad.perfil === 'colportor' && locs.length > 0;
-    $('#campoLocal').hidden = !usarLista;
-    $('#campoCidade').hidden = usarLista;
-    $('#formCad').cidade.required = !usarLista;
-    if (usarLista) {
-      const grupos = { cidade: 'Cidades', bairro: 'Bairros de Fortaleza' };
-      $('#formCad').localId.innerHTML = '<option value="">Escolha…</option>' + Object.entries(grupos).map(([t, rot]) => {
-        const itens = locs.filter((l) => l.tipo === t);
-        return itens.length ? `<optgroup label="${rot}">${itens.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</optgroup>` : '';
-      }).join('');
-    }
+    await carregarOpcoes();
+    mostrarErros();
     passo(2);
+    mostrarTela(0);
   }));
-  $$('[data-voltar]').forEach((b) => (b.onclick = () => passo(Number(b.dataset.voltar))));
+  $('#btnCadVoltar').onclick = () => { mostrarErros(); if (telaAtual > 0) mostrarTela(telaAtual - 1); else passo(1); };
 
   function mostrarErros(erros = {}) {
     $$('#formCad [data-erro]').forEach((el) => { el.textContent = erros[el.dataset.erro] || ''; });
-    const erroLocal = $('[data-erro="local"]'); if (erroLocal) erroLocal.textContent = !$('#campoLocal').hidden ? (erros.cidade || '') : '';
     $$('#formCad input').forEach((i) => i.classList.toggle('invalido', Boolean(erros[i.name])));
+    const primeiro = Object.keys(erros).map((k) => TELA_DO_ERRO[k]).find((t) => t && telas().includes(t));
+    if (primeiro && telas()[telaAtual] !== primeiro) mostrarTela(telas().indexOf(primeiro));
   }
   // Na nuvem a senha já foi criada no "Criar conta" (fica só no Supabase Auth): o cadastro não pede nem envia senha.
   if (SB) { $('#campoSenhaCad').hidden = true; $$('#campoSenhaCad input').forEach((i) => { i.disabled = true; }); }
 
   $('#formCad').onsubmit = async (e) => {
     e.preventDefault();
+    const lista = telas();
+    const erroTela = errosDaTela(lista[telaAtual]);
+    if (Object.keys(erroTela).length) { mostrarErros(erroTela); return; }
+    mostrarErros();
+    if (telaAtual < lista.length - 1) { mostrarTela(telaAtual + 1); return; }
     const f = new FormData(e.target);
+    const corpo = { perfil: cad.perfil, ...Object.fromEntries(f) };
+    if (cad.perfil !== 'colportor') for (const k of ['curso', 'faculdade', 'segmento', 'localId', 'metaTipo', 'metaValor', 'ate']) delete corpo[k];
     const btn = $('#btnCadEnviar');
     btn.disabled = true;
     btn.textContent = 'Enviando…';
     try {
-      const res = await chamar('/api/cadastro', { method: 'POST', body: { perfil: cad.perfil, ...Object.fromEntries(f) } });
+      const res = await chamar('/api/cadastro', { method: 'POST', body: corpo });
       const r = await res.json();
       if (!res.ok) { mostrarErros(r.erros || { geral: r.erro }); return; }
       if (SB) { // e-mail já confirmado pelo login: vai direto para a aprovação (ou entra, se for o 1º Diretor)
@@ -770,11 +868,11 @@
         await carregarEu();
       } else {
         $('#cadFimTitulo').textContent = 'Cadastro enviado!';
-        $('#cadFimTexto').textContent = `Seu cadastro como ${nome} foi enviado ao Diretor. Assim que ele aprovar, você entra com o seu e-mail e a sua senha${r.perfil === 'colportor' ? ' e recebe a confirmação no WhatsApp' : ''}.`;
+        $('#cadFimTexto').textContent = `Seu cadastro como ${nome} foi enviado ao Diretor. Assim que ele aprovar, você entra com o seu e-mail e a sua senha.`;
       }
       passo(3);
     } catch { mostrarErros({ geral: 'Sem conexão com o servidor. Tente de novo.' }); }
-    finally { btn.disabled = false; btn.textContent = 'Enviar cadastro'; }
+    finally { btn.disabled = false; btn.textContent = telaAtual === telas().length - 1 ? 'Enviar cadastro' : 'Continuar'; }
   };
   $('#btnNovoCad').onclick = () => { cad = { perfil: null, id: null }; passo(1); };
 
@@ -846,7 +944,7 @@
     el.innerHTML = (pend.length ? pend.map((c) => `
       <div class="pendente-item">
         <div class="linha"><b>${esc(c.nome)}</b><span class="chip">${PERFIS[c.perfil]}</span></div>
-        <span class="dica">${esc(c.email)} · ${esc(c.telefoneFmt)} · ${esc(c.cidade)}${c.curso ? ` · ${esc(c.curso)}` : ''}${c.faculdade ? ` (${esc(c.faculdade)})` : ''}${c.segmento ? ` · ${esc(c.segmento)}` : ''}</span>
+        <span class="dica">${esc(c.email)} · ${esc(c.telefoneFmt)} · ${esc(c.cidade)}${c.curso ? ` · ${esc(c.curso)}` : ''}${c.faculdade ? ` (${esc(c.faculdade)})` : ''}${c.segmento ? ` · ${esc(c.segmento)}` : ''}${c.meta ? ` · meta: ${c.meta.tipo === 'bolsa' ? 'bolsa do curso' : `R$ ${esc(c.meta.metaValor)}`}${c.meta.ate ? `, até ${dataBr(c.meta.ate)}` : ''}` : ''}</span>
         <span class="dica">${c.apelido ? `Apelido: ${esc(c.apelido)} · ` : ''}Pedido em ${new Date(c.criadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
         ${c.perfil === 'colportor' ? `<label class="dica" style="display:flex;gap:6px;align-items:center">Grupo do líder <select data-lider-para="${c.id}" style="padding:6px 8px;font-size:13px">${opcoesLider}</select></label>` : ''}
         <div class="acoes-pend">
@@ -1689,8 +1787,13 @@
   let conectado = false;
   let ultimoAviso = null;
   async function carregarPainel() {
-    const { data, error } = await sb.from('painel').select('snapshot').eq('id', 1).maybeSingle();
-    if (!error && data?.snapshot?.produtos) receberEstado(data.snapshot);
+    // pelo servidor: Diretor e Líder/Caixa recebem tudo; o colportor, só os dados dele e o ranking
+    try {
+      const r = await chamar('/api/painel');
+      if (!r.ok) return;
+      const snap = await r.json();
+      if (snap?.produtos) receberEstado(snap);
+    } catch { /* tenta de novo no próximo sinal */ }
   }
   function conectarNuvem() {
     if (conectado) return;

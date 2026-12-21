@@ -112,6 +112,7 @@
   let vistos = null;
   function render(S) {
     const P = S.painel;
+    if (!P) return; // colportor não recebe o painel da equipe
     const k = S.kpis;
     $('#pHora').textContent = `atualizado ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
     animarNumero($('#pHeroValor'), k.valorHojePublico, brl);
