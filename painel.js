@@ -133,12 +133,12 @@
       ? `${brl0(m.realizado)} de ${brl0(m.metaValor)} · projeção ${Math.round(m.projecaoPct * 100)}%`
         + (m.origemMeta === 'fixa' && m.somaMetas ? ` · ${Math.round(m.pctSoma * 100)}% da soma dos colportores (${brl0(m.somaMetas)})` : '')
       : 'defina as metas em Minha meta';
-    // quem já relatou vendas hoje (não existe fechamento; lembrete às 20h)
+    // quem já relatou vendas hoje (não existe fechamento; lembrete às 21h)
     const total = S.colportores.length;
     const relataram = S.colportores.filter((c) => c.hoje.vendas > 0).length;
     anel($('#pAnelFech'), total ? relataram / total : 0, 'fech');
     $('#pFechTxt').textContent = `${relataram}/${total}`;
-    $('#pFechSub').textContent = total ? `${total - relataram} sem vendas ainda · lembrete às 20h` : 'sem colportores';
+    $('#pFechSub').textContent = total ? `${total - relataram} sem vendas ainda · lembrete às 21h` : 'sem colportores';
 
     // vendas por hora
     barras($('#pHoras'), P.porHora, {

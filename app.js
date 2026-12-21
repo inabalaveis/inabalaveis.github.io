@@ -135,7 +135,7 @@
       </div>`).join('');
   }
 
-  // Não existe fechamento: o que importa é se o colportor já relatou vendas hoje (lembrete às 20h).
+  // Não existe fechamento: o que importa é se o colportor já relatou vendas hoje (lembrete às 21h).
   const lembreteDe = (c) => c.lembreteEm ?? c.fechamento?.lembreteEm ?? null;
   function relatos() {
     const total = S.colportores.length;
@@ -145,7 +145,7 @@
   function chipRelato(c) {
     if (c.hoje.vendas > 0) return `<span class="chip ok">Relatou ${c.hoje.vendas} venda(s) hoje</span>`;
     if (lembreteDe(c)) return `<span class="chip bad">Sem relato · lembrete ${hora(lembreteDe(c))}</span>`;
-    return '<span class="chip">Ainda sem vendas hoje · lembrete às 20h</span>';
+    return '<span class="chip">Ainda sem vendas hoje · lembrete às 21h</span>';
   }
 
   function renderColportor() {
@@ -282,7 +282,7 @@
     const ultimaVenda = (id) => S.vendasHoje.filter((v) => v.colportorId === id && !v.desfeita).map((v) => v.criadaEm).sort().at(-1);
     const linhas = [...S.colportores].sort((a, b) => (a.hoje.vendas > 0) - (b.hoje.vendas > 0) || a.nome.localeCompare(b.nome));
     $('#tabFech').innerHTML = `
-      <thead><tr><th>Colportor</th><th>Situação</th><th>Vendas do dia</th><th>Última venda</th><th>Lembrete 20h</th></tr></thead>
+      <thead><tr><th>Colportor</th><th>Situação</th><th>Vendas do dia</th><th>Última venda</th><th>Lembrete 21h</th></tr></thead>
       <tbody>${linhas.length ? '' : '<tr><td colspan="5" class="vazio">Nenhum colportor cadastrado ainda.</td></tr>'}${linhas.map((c) => {
         const ult = ultimaVenda(c.id);
         const st = c.hoje.vendas > 0 ? '<span class="chip ok">Relatou</span>' : '<span class="chip bad">Sem relato</span>';
