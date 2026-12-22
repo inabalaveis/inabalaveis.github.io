@@ -441,7 +441,122 @@
         </tr>`).join('')}</tbody>` : '<tbody><tr><td class="vazio">Nenhuma venda hoje ainda.</td></tr></tbody>';
   }
 
+  // ---------- Desafios ----------
+  const ICONE_CAT = { vendas: '💰', qtdVendas: '🧾', ofertas: '🗣️', horas: '⏱️', conversao: '🎯' };
+  const valorCat = (cat, v) => (cat === 'vendas' ? brl(v) : cat === 'conversao' ? pct1(v) : cat === 'horas' ? `${n1(v)} h` : cat === 'qtdVendas' ? `${v} venda(s)` : `${v} ofertas`);
+  const periodoTxt = (d) => (d.inicio === d.fim ? rotDia(d.inicio) : `${dataBr(d.inicio).slice(0, 5)} a ${dataBr(d.fim).slice(0, 5)}`);
+  function renderDesafios() {
+    const lider = Boolean(eu?.gestor) || (!SB && !soColportor());
+    $('#btnNovoDesafio').hidden = !lider || !$('#formDesafio').hidden;
+    const lista = S.desafios || [];
+    const meu = eu?.colportor?.id;
+    const medalha = ['🥇', '🥈', '🥉'];
+    $('#listaDesafios').innerHTML = lista.length ? lista.map((d) => `
+      <div class="desafio ${d.status}">
+        <div class="desafio-topo">
+          <div><b>${esc(d.nome)}</b> <span class="dica">· ${periodoTxt(d)}</span></div>
+          <span class="chip ${d.status === 'andamento' ? 'ok' : d.status === 'proximo' ? 'warn' : ''}">${{ andamento: 'em andamento', proximo: 'começa ' + rotDia(d.inicio).toLowerCase(), encerrado: 'encerrado' }[d.status]}</span>
+          ${lider ? `<button class="link" data-remover-desafio="${d.id}" data-nome="${esc(d.nome)}" type="button">remover</button>` : ''}
+        </div>
+        ${(d.premios || []).length ? `<div class="premios">
+          <div class="dica premios-tit">🎁 Prêmios · ${ICONE_CAT[d.premioCategoria] || ''} ${esc(NOME_CAT[d.premioCategoria] || '')}</div>
+          <div class="premios-lista">${d.premios.map((p) => {
+            const ganhador = d.status === 'encerrado' ? d.placar.find((c) => c.categoria === d.premioCategoria)?.linhas.find((l) => l.pos === p.lugar) : null;
+            return `<div class="premio">
+              ${p.foto ? `<img src="${esc(p.foto)}" alt="${esc(p.texto || 'Prêmio')}" data-ver-foto="${esc(p.foto)}" loading="lazy" />` : '<div class="premio-sem-foto">🎁</div>'}
+              <div><b>${medalha[p.lugar - 1]} ${p.lugar}º lugar</b><div>${esc(p.texto || '')}</div>${ganhador ? `<div class="sou-eu">🏆 ${esc(ganhador.nome)}</div>` : ''}
+              ${lider ? `<button class="link" data-foto-desafio="${d.id}" data-lugar="${p.lugar}" type="button">📷 ${p.foto ? 'trocar foto' : 'pôr foto'}</button>` : ''}</div>
+            </div>`;
+          }).join('')}</div></div>` : ''}
+        ${d.status === 'proximo' ? '' : `<div class="desafio-cats">${d.placar.map((c) => {
+          const top = c.linhas.slice(0, 3);
+          const eu1 = meu && !top.some((l) => l.colportorId === meu) ? c.linhas.find((l) => l.colportorId === meu) : null;
+          return `<div class="desafio-cat"><div class="cat-tit">${ICONE_CAT[c.categoria] || ''} ${esc(c.nome)}${d.status === 'encerrado' && top[0] ? ' · campeão' : ''}</div>
+            ${top.length ? `<ol>${top.map((l) => `<li class="${l.colportorId === meu ? 'sou-eu' : ''}">${medalha[l.pos - 1]} ${esc(l.nome.split(' ')[0])} ${esc(l.nome.split(' ')[1] || '')} <b>${valorCat(c.categoria, l.valor)}</b></li>`).join('')}</ol>` : '<p class="dica">Ninguém pontuou ainda.</p>'}
+            ${eu1 ? `<p class="dica sou-eu">Você: ${eu1.pos}º · ${valorCat(c.categoria, eu1.valor)}</p>` : ''}</div>`;
+        }).join('')}</div>`}
+      </div>`).join('') : `<p class="dica">Nenhum desafio no momento.${lider ? ' Toque em <b>＋ Novo desafio</b> para lançar um (ex.: Quinta Máxima, Semana Máxima).' : ''}</p>`;
+  }
+  /** Reduz a foto no próprio celular (máx. 1000 px, JPEG) antes de enviar. */
+  function reduzirFoto(arquivo, max = 1000) {
+    return new Promise((ok, falha) => {
+      if (!arquivo || !/^image\//.test(arquivo.type)) { falha(new Error('Escolha uma imagem.')); return; }
+      const img = new Image();
+      const url = URL.createObjectURL(arquivo);
+      img.onload = () => {
+        const esc1 = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * esc1); cv.height = Math.round(img.height * esc1);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        let q = 0.82; let dados = cv.toDataURL('image/jpeg', q);
+        while (dados.length > 600 * 1024 * 1.37 && q > 0.4) { q -= 0.1; dados = cv.toDataURL('image/jpeg', q); }
+        ok(dados);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('Não consegui abrir essa imagem.')); };
+      img.src = url;
+    });
+  }
+  let fotosNovas = {}; // lugar -> dataURL
+  const NOME_CAT = { vendas: 'Campeão de vendas', qtdVendas: 'Mais vendas', ofertas: 'Mais ofertas', horas: 'Mais horas trabalhadas', conversao: 'Melhor conversão' };
+  function limparFotosForm() { fotosNovas = {}; $$('#formDesafio .premio-linha img').forEach((im) => { im.hidden = true; im.src = ''; }); }
+  function atualizarCatPremio() {
+    const sel = $('#selPremioCat'); const atual = sel.value;
+    const cats = [...$('#formDesafio').querySelectorAll('[name=categorias]:checked')].map((x) => x.value);
+    sel.innerHTML = cats.map((c) => `<option value="${c}">${ICONE_CAT[c]} ${NOME_CAT[c]}</option>`).join('');
+    if (cats.includes(atual)) sel.value = atual;
+  }
+  $$('#formDesafio [name=categorias]').forEach((x) => (x.onchange = atualizarCatPremio));
+  $$('#formDesafio [data-foto-lugar]').forEach((inp) => (inp.onchange = async (e) => {
+    const lugar = e.target.dataset.fotoLugar;
+    try {
+      fotosNovas[lugar] = await reduzirFoto(e.target.files[0]);
+      const im = e.target.closest('.premio-linha').querySelector('img'); im.src = fotosNovas[lugar]; im.hidden = false;
+    } catch (err) { toast(err.message); }
+    e.target.value = '';
+  }));
+  let desafioDaFoto = null; let lugarDaFoto = null;
+  $('#fotoTrocar').onchange = async (e) => {
+    const arq = e.target.files[0]; e.target.value = '';
+    if (!arq || !desafioDaFoto) return;
+    try { toast('Enviando a foto…'); await post(`/api/desafios/${desafioDaFoto}/foto`, { lugar: lugarDaFoto, foto: await reduzirFoto(arq) }); toast('📷 Foto do prêmio atualizada.'); }
+    catch (err) { toast(err.message); }
+  };
+  const abrirFormDesafio = (abrir) => { $('#formDesafio').hidden = !abrir; renderDesafios(); };
+  $('#btnNovoDesafio').onclick = () => { const f = $('#formDesafio'); f.reset(); limparFotosForm(); atualizarCatPremio(); f.inicio.value = S.hoje; f.fim.value = S.hoje; abrirFormDesafio(true); f.nome.focus(); };
+  $('#btnCancelarDesafio').onclick = () => abrirFormDesafio(false);
+  $$('#formDesafio [data-modelo]').forEach((b) => (b.onclick = () => {
+    const f = $('#formDesafio');
+    const dow = new Date(`${S.hoje}T12:00:00Z`).getUTCDay();
+    const NOMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    f.inicio.value = S.hoje;
+    if (b.dataset.modelo === 'dia') { f.fim.value = S.hoje; f.nome.value = `${NOMES[dow]} Máxima`; }
+    else { const sexta = new Date(`${S.hoje}T12:00:00Z`); sexta.setUTCDate(sexta.getUTCDate() + Math.max(0, 5 - dow)); f.fim.value = sexta.toISOString().slice(0, 10); f.nome.value = 'Semana Máxima'; }
+  }));
+  $('#formDesafio').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const premios = [1, 2, 3].map((l) => ({ lugar: l, texto: f[`premio${l}`].value, ...(fotosNovas[l] ? { foto: fotosNovas[l] } : {}) })).filter((p) => p.texto.trim() || p.foto);
+    const corpo = { nome: f.nome.value, inicio: f.inicio.value, fim: f.fim.value, premios, premioCategoria: f.premioCategoria.value, categorias: [...f.querySelectorAll('[name=categorias]:checked')].map((x) => x.value) };
+    if (premios.some((p) => p.foto)) toast('Enviando as fotos…');
+    const btn = f.querySelector('button.primario'); btn.disabled = true;
+    try { await post('/api/desafios', corpo); limparFotosForm(); toast(`🔥 Desafio lançado: ${corpo.nome}!`); abrirFormDesafio(false); }
+    catch (err) { toast(err.message); }
+    finally { btn.disabled = false; }
+  };
+  document.addEventListener('click', async (e) => {
+    const vf = e.target.closest('[data-ver-foto]');
+    if (vf) { $('#fotoGrande').src = vf.dataset.verFoto; $('#dlgFoto').showModal(); return; }
+    const tf = e.target.closest('[data-foto-desafio]');
+    if (tf) { desafioDaFoto = tf.dataset.fotoDesafio; lugarDaFoto = tf.dataset.lugar; $('#fotoTrocar').click(); return; }
+    const b = e.target.closest('[data-remover-desafio]');
+    if (!b) return;
+    if (!confirm(`Remover o desafio "${b.dataset.nome}"? O placar dele some para todos.`)) return;
+    try { await post(`/api/desafios/${b.dataset.removerDesafio}/remover`); toast('Desafio removido.'); } catch (err) { toast(err.message); }
+  });
+
   function renderRanking() {
+    renderDesafios();
     const bolsa = modoRanking === 'bolsa';
     const fs = $('#filtroSegmento');
     if (fs.options.length !== S.segmentos.length + 1) {

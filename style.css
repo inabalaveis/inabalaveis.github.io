@@ -793,3 +793,38 @@ h3.sub { font-size: 14px; margin: 16px 0 8px; }
 td.baixo { color: var(--bad, #d23c3c); font-weight: 700; }
 tr.destaque td { font-weight: 700; }
 #tabDesempenho tfoot td, #tabSemanaEquipe tfoot td { border-top: 2px solid var(--line-2); font-weight: 700; }
+
+/* Desafios */
+.desafio { border: 1.5px solid var(--line-2); border-radius: 14px; padding: 12px; margin-top: 10px; }
+.desafio.andamento { border-color: var(--laranja, #f08a24); }
+.desafio.encerrado { opacity: .85; }
+.desafio-topo { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.desafio-topo > div { flex: 1; min-width: 180px; }
+.desafio-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.desafio-cat { background: var(--f2); border-radius: 10px; padding: 8px 10px; }
+.desafio-cat .cat-tit { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.desafio-cat ol { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.desafio-cat li { display: flex; gap: 4px; padding: 2px 0; }
+.desafio-cat li b { margin-left: auto; }
+.desafio-cat .sou-eu, .desafio-cat li.sou-eu { color: var(--brand-2); font-weight: 700; }
+.cats-desafio { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; border: 0; padding: 0; margin: 10px 0; }
+.cats-desafio label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.cats-desafio input { width: auto; }
+#formDesafio { margin: 10px 0; }
+
+.foto-premio { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; cursor: zoom-in; flex: none; border: 1px solid var(--line-2); }
+.dlg-foto { border: 0; border-radius: 16px; padding: 12px; max-width: min(92vw, 720px); text-align: center; }
+.dlg-foto img { max-width: 100%; max-height: 75vh; border-radius: 12px; display: block; margin: 0 auto 10px; }
+.dlg-foto::backdrop { background: rgba(0,0,0,.6); }
+
+.premios-form { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.premio-linha { display: flex; align-items: center; gap: 8px; }
+.premio-linha input[name^=premio] { flex: 1; }
+.premio-linha img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; }
+.medalha-p { font-size: 22px; }
+.premios { margin-top: 10px; }
+.premios-tit { margin-bottom: 6px; font-weight: 700; }
+.premios-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.premio { display: flex; gap: 10px; align-items: center; background: var(--f2); border-radius: 12px; padding: 8px; font-size: 13px; }
+.premio img, .premio-sem-foto { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; cursor: zoom-in; }
+.premio-sem-foto { display: grid; place-items: center; font-size: 28px; background: var(--line-2); cursor: default; }

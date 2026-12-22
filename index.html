@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=05f00b15e2" />
+  <link rel="stylesheet" href="style.css?v=b067fceb1b" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* tema claro é o padrão; o escuro só se a pessoa escolher */ (function () { var t = null; try { t = localStorage.getItem('tema'); } catch (e) {} if (t !== 'escuro') document.documentElement.dataset.tema = 'claro'; })();</script>
 </head>
@@ -243,6 +243,39 @@
 
     <!-- Ranking e pódio -->
     <section id="aba-ranking" class="aba">
+      <div class="cartao" id="cardDesafios">
+        <div class="cartao-topo"><h2>🔥 Desafios</h2><button class="btn" id="btnNovoDesafio" type="button" hidden>＋ Novo desafio</button></div>
+        <form id="formDesafio" hidden>
+          <div class="msg-sugestoes">
+            <button type="button" class="chip" data-modelo="dia">⚡ Desafio de hoje (ex.: Quinta Máxima)</button>
+            <button type="button" class="chip" data-modelo="semana">🗓️ Semana Máxima (até sexta)</button>
+          </div>
+          <div class="form-linha">
+            <label class="campo-meta">Nome<input name="nome" maxlength="60" placeholder="ex.: Quinta Máxima" required /></label>
+            <label class="campo-meta">Começa<input name="inicio" type="date" required /></label>
+            <label class="campo-meta">Termina<input name="fim" type="date" required /></label>
+          </div>
+          <fieldset class="cats-desafio">
+            <legend class="dica">Categorias</legend>
+            <label><input type="checkbox" name="categorias" value="vendas" checked /> 💰 Campeão de vendas (valor)</label>
+            <label><input type="checkbox" name="categorias" value="qtdVendas" /> 🧾 Mais vendas (quantidade)</label>
+            <label><input type="checkbox" name="categorias" value="ofertas" checked /> 🗣️ Mais ofertas</label>
+            <label><input type="checkbox" name="categorias" value="horas" checked /> ⏱️ Mais horas trabalhadas</label>
+            <label><input type="checkbox" name="categorias" value="conversao" /> 🎯 Melhor conversão (mín. 10 ofertas)</label>
+          </fieldset>
+          <fieldset class="premios-form">
+            <legend class="dica">Prêmios <small>(opcional — com foto, a equipe vê o que vai ganhar)</small></legend>
+            <label class="campo-meta">Os prêmios valem para<select name="premioCategoria" id="selPremioCat"></select></label>
+            <div class="premio-linha" data-lugar="1"><span class="medalha-p">🥇</span><input name="premio1" maxlength="120" placeholder="1º lugar — ex.: terno de R$ 600" /><label class="btn pequeno">📷<input type="file" accept="image/*" data-foto-lugar="1" hidden /></label><img alt="" hidden /></div>
+            <div class="premio-linha" data-lugar="2"><span class="medalha-p">🥈</span><input name="premio2" maxlength="120" placeholder="2º lugar — ex.: smartwatch" /><label class="btn pequeno">📷<input type="file" accept="image/*" data-foto-lugar="2" hidden /></label><img alt="" hidden /></div>
+            <div class="premio-linha" data-lugar="3"><span class="medalha-p">🥉</span><input name="premio3" maxlength="120" placeholder="3º lugar — ex.: mochila de couro" /><label class="btn pequeno">📷<input type="file" accept="image/*" data-foto-lugar="3" hidden /></label><img alt="" hidden /></div>
+          </fieldset>
+          <div class="dlg-acoes"><button type="button" class="btn" id="btnCancelarDesafio">Cancelar</button><button class="btn primario">Lançar desafio</button></div>
+        </form>
+        <div id="listaDesafios"></div>
+        <input type="file" id="fotoTrocar" accept="image/*" hidden />
+        <dialog id="dlgFoto" class="dlg-foto"><img id="fotoGrande" alt="Foto do prêmio" /><form method="dialog"><button class="btn">Fechar</button></form></dialog>
+      </div>
       <div class="barra">
         <select id="filtroSegmento" aria-label="Filtrar por segmento"><option value="">Todos os segmentos</option></select>
         <div class="segmentado" id="segRanking">
@@ -575,7 +608,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=c5b7ee1f7e"></script>
+  <script src="app.js?v=9dabd209bb"></script>
   <script src="painel.js?v=a3166408d8"></script>
 </body>
 </html>
