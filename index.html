@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=0d3d18cda6" />
+  <link rel="stylesheet" href="style.css?v=05f00b15e2" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* tema claro é o padrão; o escuro só se a pessoa escolher */ (function () { var t = null; try { t = localStorage.getItem('tema'); } catch (e) {} if (t !== 'escuro') document.documentElement.dataset.tema = 'claro'; })();</script>
 </head>
@@ -53,6 +53,7 @@
     <nav class="menu-itens">
       <button data-aba="painel"><span class="mi">📊</span>Painel</button>
       <button data-aba="colportor"><span class="mi">📚</span>Colportor</button>
+      <button data-aba="relatorio"><span class="mi">📋</span>Relatório</button>
       <button data-aba="ranking"><span class="mi">🏆</span>Ranking</button>
       <button data-aba="lideres"><span class="mi">👥</span>Líderes</button>
       <button data-aba="gestao"><span class="mi">📋</span>Gestão</button>
@@ -160,6 +161,43 @@
           </form>
           <button id="btnReenviar" class="link" type="button" disabled>↻ Reenviar a última mensagem (teste de duplicidade)</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Relatório diário: horas e ofertas (colportor) e desempenho da equipe (liderança) -->
+    <section id="aba-relatorio" class="aba">
+      <div class="barra" id="barraRel">
+        <label class="seletor">Colportor
+          <select id="selColpRel"></select>
+        </label>
+      </div>
+      <div class="cartao" id="cardDia">
+        <div class="cartao-topo"><h2>📋 Relatório do dia</h2><span id="diaStatus" class="chip"></span></div>
+        <form id="formDia" class="form-linha">
+          <label class="campo-meta">Dia<select name="dia" id="diaSel"></select></label>
+          <label class="campo-meta">Horas trabalhadas<input name="horas" inputmode="decimal" placeholder="ex.: 8" required /></label>
+          <label class="campo-meta">Ofertas feitas<input name="ofertas" inputmode="numeric" placeholder="ex.: 25" required /></label>
+          <button class="btn primario">Salvar</button>
+        </form>
+        <p class="dica">Ofertas = quantas vezes você apresentou os livros no dia, vendendo ou não. A forma de pagamento de cada venda fica registrada na própria venda.</p>
+        <h3 class="sub">Minha semana</h3>
+        <div id="kpisMeuDesempenho" class="kpis kpis-pequenos"></div>
+        <div class="tabela-wrap"><table id="tabMinhaSemana"></table></div>
+      </div>
+      <div class="cartao" id="cardDesempenho">
+        <div class="cartao-topo"><h2>📈 Desempenho da equipe</h2>
+          <div class="segmentado" id="segDesempenho">
+            <button data-p="hoje">Hoje</button>
+            <button data-p="semana" class="ativo">Semana</button>
+            <button data-p="campanha">Campanha</button>
+          </div>
+        </div>
+        <div id="kpisDesempenho" class="kpis kpis-pequenos"></div>
+        <div id="pagamentosDesempenho" class="pagamentos"></div>
+        <h3 class="sub">Por colportor <span class="dica">· em vermelho, abaixo da média da equipe</span></h3>
+        <div class="tabela-wrap"><table id="tabDesempenho"></table></div>
+        <h3 class="sub">Equipe dia a dia (semana)</h3>
+        <div class="tabela-wrap"><table id="tabSemanaEquipe"></table></div>
       </div>
     </section>
 
@@ -537,7 +575,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=f25eb7cdfe"></script>
+  <script src="app.js?v=c5b7ee1f7e"></script>
   <script src="painel.js?v=a3166408d8"></script>
 </body>
 </html>

@@ -769,7 +769,7 @@ body.sem-acesso #aba-cadastro .col-dir, body.sem-acesso .btn-menu#btnMenu { disp
 .msg-historico:empty { display: none; }
 
 /* Colportor: só a aba dele e o ranking geral */
-body.so-colportor .menu-itens [data-aba]:not([data-aba="colportor"]):not([data-aba="ranking"]) { display: none; }
+body.so-colportor .menu-itens [data-aba]:not([data-aba="colportor"]):not([data-aba="relatorio"]):not([data-aba="ranking"]) { display: none; }
 #listaRanking li.sou-eu { outline: 2px solid var(--brand-2); border-radius: 10px; }
 
 /* Cadastro em telas */
@@ -784,3 +784,12 @@ body.so-colportor #aba-cadastro .col-dir { display: none; }
 .cad-passo .op-meta input { width: auto; flex: none; margin-top: 3px; }
 
 .sel-perfil { padding: 5px 8px; font-size: 13px; font-weight: 700; border-radius: 999px; max-width: 130px; flex: none; }
+
+/* Relatório do dia e desempenho */
+h3.sub { font-size: 14px; margin: 16px 0 8px; }
+.kpis-pequenos { margin-bottom: 6px; }
+#formDia { align-items: flex-end; flex-wrap: wrap; }
+.pagamentos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
+td.baixo { color: var(--bad, #d23c3c); font-weight: 700; }
+tr.destaque td { font-weight: 700; }
+#tabDesempenho tfoot td, #tabSemanaEquipe tfoot td { border-top: 2px solid var(--line-2); font-weight: 700; }

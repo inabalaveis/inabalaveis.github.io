@@ -15,8 +15,8 @@
   const PAGAMENTOS = ['Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito'];
 
   let S = null;
-  const ABAS = ['painel', 'colportor', 'gestao', 'ranking', 'lideres', 'mapa', 'meta', 'cadastro'];
-  const TITULOS = { painel: 'Painel', colportor: 'Colportor', gestao: 'Gestão', ranking: 'Ranking', lideres: 'Líderes', mapa: 'Mapa', meta: 'Meta', cadastro: 'Cadastro' };
+  const ABAS = ['painel', 'colportor', 'relatorio', 'gestao', 'ranking', 'lideres', 'mapa', 'meta', 'cadastro'];
+  const TITULOS = { painel: 'Painel', colportor: 'Colportor', relatorio: 'Relatório diário', gestao: 'Gestão', ranking: 'Ranking', lideres: 'Líderes', mapa: 'Mapa', meta: 'Meta', cadastro: 'Cadastro' };
   const HASH_INICIAL = location.hash; // guarda o retorno do link de "nova senha" antes de a aba reescrever o endereço
   let aba = ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('aba', 'painel');
   let colportorId = store.get('colportor', '');
@@ -102,7 +102,7 @@
 
   // ---------- Render ----------
   // Colportor: só o painel dele e o ranking geral. O resto é de Diretor e Líder/Caixa.
-  const ABAS_COLPORTOR = ['colportor', 'ranking'];
+  const ABAS_COLPORTOR = ['colportor', 'relatorio', 'ranking'];
   const soColportor = () => Boolean(S?.soColportor || (eu?.colportor && !eu?.gestor));
   function render() {
     if (!S) return;
@@ -112,6 +112,7 @@
       $('#campanha').textContent = new Date(S.hoje + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
       if (!S.colportores.some((x) => x.id === colportorId)) colportorId = S.colportores[0]?.id;
       renderColportor();
+      renderRelatorio();
       renderRanking();
       return;
     }
@@ -119,6 +120,7 @@
     $('#campanha').textContent = new Date(S.hoje + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
     if (!S.colportores.some((x) => x.id === colportorId)) colportorId = S.colportores[0]?.id;
     renderColportor();
+    renderRelatorio();
     renderGestao();
     renderRanking();
     renderMapa();
@@ -162,6 +164,116 @@
     return '<span class="chip">Ainda sem vendas hoje · lembrete às 21h</span>';
   }
 
+  // ---------- Relatório do dia (horas e ofertas) e desempenho ----------
+  const pct1 = (v) => (v == null ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
+  const n1 = (v) => (v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const DIAS_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const rotDia = (d) => (d === S.hoje ? 'Hoje' : `${DIAS_SEM[new Date(`${d}T12:00:00Z`).getUTCDay()]} ${d.slice(8, 10)}/${d.slice(5, 7)}`);
+  let diaColp = null; // colportor + dia que está no formulário (para não apagar o que a pessoa digita)
+  function mediasDaEquipe() {
+    if (S.mediasEquipe) return S.mediasEquipe;
+    const e = S.desempenho?.equipe;
+    return e ? { semana: e.semana, campanha: e.campanha } : null;
+  }
+  function preencherDia(c, dia) {
+    const f = $('#formDia');
+    const r = c.desempenho?.semanaDias.find((x) => x.dia === dia);
+    const tem = r && (r.horas > 0 || r.ofertas > 0);
+    f.horas.value = tem ? String(r.horas).replace('.', ',') : '';
+    f.ofertas.value = tem ? r.ofertas : '';
+    diaColp = `${c.id}:${dia}`;
+  }
+  function renderMeuDia(c) {
+    const d = c.desempenho;
+    if (!d) { $('#cardDia').hidden = true; return; }
+    const f = $('#formDia');
+    const dias = [...d.semanaDias].reverse().map((x) => x.dia);
+    const atual = f.dia.value && dias.includes(f.dia.value) ? f.dia.value : S.hoje;
+    const opts = dias.map((x) => `<option value="${x}">${rotDia(x)}</option>`).join('');
+    if (f.dia.innerHTML !== opts) f.dia.innerHTML = opts;
+    f.dia.value = atual;
+    const digitando = f.contains(document.activeElement);
+    if (diaColp !== `${c.id}:${atual}` || !digitando) preencherDia(c, atual);
+    const st = $('#diaStatus');
+    st.className = `chip ${d.relatoHoje ? 'ok' : 'warn'}`;
+    st.textContent = d.relatoHoje ? `Hoje: ${n1(d.relatoHoje.horas)} h · ${d.relatoHoje.ofertas} ofertas` : 'Falta relatar hoje';
+    const s = d.semana; const m = mediasDaEquipe()?.semana;
+    kpis($('#kpisMeuDesempenho'), [
+      ['Ofertas na semana', String(s.ofertas), `hoje ${d.hoje.ofertas} · ${n1(s.ofertasPorDia)} por dia${m ? ` (equipe ${n1(m.ofertasPorDia)})` : ''}`],
+      ['Horas na semana', `${n1(s.horas)} h`, `${s.diasTrabalhados} dia(s) trabalhado(s) · ${n1(s.ofertasPorHora)} ofertas/h`],
+      ['Vendas na semana', String(s.vendas), `${brl(s.valorPublico)} ao público`],
+      ['Conversão', pct1(s.conversao), `vendas ÷ ofertas${m ? ` · equipe ${pct1(m.conversao)}` : ''}`],
+      ['Ticket médio', brl(s.ticketMedio), `por venda, ao público${m ? ` · equipe ${brl(m.ticketMedio)}` : ''}`],
+    ]);
+    $('#tabMinhaSemana').innerHTML = `<thead><tr><th>Dia</th><th>Horas</th><th>Ofertas</th><th>Vendas</th><th>Conversão</th><th>Público</th></tr></thead>
+      <tbody>${d.semanaDias.map((x) => `<tr${x.dia === S.hoje ? ' class="destaque"' : ''}><td>${rotDia(x.dia)}${x.relatou ? '' : ' <span class="dica">· sem relatório</span>'}</td><td class="num">${n1(x.horas)}</td><td class="num">${x.ofertas}</td><td class="num">${x.vendas}</td><td class="num">${pct1(x.conversao)}</td><td class="num">${brl(x.valorPublico)}</td></tr>`).join('')}</tbody>`;
+  }
+  $('#formDia').dia.onchange = () => { const c = S?.colportores.find((x) => x.id === colportorId); if (c) preencherDia(c, $('#formDia').dia.value); };
+  $('#formDia').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = f.querySelector('button');
+    btn.disabled = true;
+    try {
+      await post(`/api/colportores/${colportorId}/dia`, { dia: f.dia.value, horas: f.horas.value, ofertas: f.ofertas.value });
+      toast(`📋 Relatório de ${rotDia(f.dia.value).toLowerCase()} salvo.`);
+      document.activeElement?.blur();
+    } catch (err) { toast(err.message); }
+    finally { btn.disabled = false; }
+  };
+
+  function renderRelatorio() {
+    const sel = $('#selColpRel');
+    const opts = S.colportores.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    if (sel.innerHTML !== opts) sel.innerHTML = opts;
+    $('#barraRel').hidden = soColportor() || !S.colportores.length;
+    sel.value = colportorId;
+    const c = S.colportores.find((x) => x.id === colportorId);
+    $('#cardDia').hidden = !c;
+    if (c) renderMeuDia(c);
+    renderDesempenho();
+  }
+  $('#selColpRel').onchange = (e) => { colportorId = e.target.value; store.set('colportor', colportorId); render(); };
+
+  let periodoDsp = 'semana';
+  $$('#segDesempenho button').forEach((b) => (b.onclick = () => {
+    periodoDsp = b.dataset.p;
+    $$('#segDesempenho button').forEach((x) => x.classList.toggle('ativo', x === b));
+    renderDesempenho();
+  }));
+  function renderDesempenho() {
+    const D = S.desempenho;
+    $('#cardDesempenho').hidden = !D;
+    if (!D) return;
+    const e = D.equipe[periodoDsp];
+    const rot = { hoje: 'hoje', semana: 'na semana', campanha: 'na campanha' }[periodoDsp];
+    kpis($('#kpisDesempenho'), [
+      ['Ofertas da equipe', String(e.ofertas), `${rot} · ${n1(e.ofertasPorColportor)} por colportor`],
+      ['Ofertas por dia trabalhado', n1(e.ofertasPorDia), `${e.diasTrabalhados} dia(s) trabalhado(s) somando todos`],
+      ['Horas trabalhadas', `${n1(e.horas)} h`, `${n1(e.ofertasPorHora)} ofertas por hora`],
+      ['Vendas', String(e.vendas), `${brl(e.valorPublico)} ao público · colportor ${brl(e.valor)}`],
+      ['Conversão', pct1(e.conversao), 'vendas ÷ ofertas'],
+      ['Ticket médio', brl(e.ticketMedio), 'por venda, ao público'],
+    ]);
+    const pg = Object.entries(e.pagamentos).sort((a, b) => b[1].valorPublico - a[1].valorPublico);
+    $('#pagamentosDesempenho').innerHTML = pg.length
+      ? `<span class="dica">Formas de pagamento ${rot}:</span> ${pg.map(([k, v]) => `<span class="chip">${esc(k)}: ${v.vendas} · ${brl(v.valorPublico)} (${pct(e.valorPublico ? v.valorPublico / e.valorPublico : 0)})</span>`).join(' ')}`
+      : `<span class="dica">Nenhuma venda ${rot}.</span>`;
+    const baixo = (v, ref) => (v != null && ref != null && v < ref ? ' class="num baixo"' : ' class="num"');
+    const linhas = S.colportores.map((c) => ({ c, p: c.desempenho?.[periodoDsp] })).filter((x) => x.p)
+      .sort((a, b) => b.p.ofertas - a.p.ofertas || b.p.vendas - a.p.vendas);
+    $('#tabDesempenho').innerHTML = linhas.length ? `<thead><tr><th>Colportor</th><th>Dias</th><th>Horas</th><th>Ofertas</th><th>Ofertas/dia</th><th>Vendas</th><th>Conversão</th><th>Ticket médio</th><th>Público</th></tr></thead>
+      <tbody>${linhas.map(({ c, p }) => `<tr><td>${esc(c.nome)}${periodoDsp === 'hoje' && !c.desempenho.relatoHoje ? ' <span class="chip bad">sem relatório</span>' : ''}</td>
+        <td class="num">${p.diasTrabalhados}</td><td class="num">${n1(p.horas)}</td><td class="num">${p.ofertas}</td>
+        <td${baixo(p.ofertasPorDia, e.ofertasPorDia)}>${n1(p.ofertasPorDia)}</td><td class="num">${p.vendas}</td>
+        <td${baixo(p.conversao, e.conversao)}>${pct1(p.conversao)}</td><td${baixo(p.vendas ? p.ticketMedio : null, e.ticketMedio)}>${brl(p.ticketMedio)}</td>
+        <td class="num">${brl(p.valorPublico)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td><b>Equipe</b></td><td class="num">${e.diasTrabalhados}</td><td class="num">${n1(e.horas)}</td><td class="num">${e.ofertas}</td><td class="num">${n1(e.ofertasPorDia)}</td><td class="num">${e.vendas}</td><td class="num">${pct1(e.conversao)}</td><td class="num">${brl(e.ticketMedio)}</td><td class="num">${brl(e.valorPublico)}</td></tr></tfoot>`
+      : '<tbody><tr><td class="vazio">Nenhum colportor ainda.</td></tr></tbody>';
+    $('#tabSemanaEquipe').innerHTML = `<thead><tr><th>Dia</th><th>Horas</th><th>Ofertas</th><th>Vendas</th><th>Conversão</th><th>Público</th></tr></thead>
+      <tbody>${D.semanaDias.map((x) => `<tr${x.dia === S.hoje ? ' class="destaque"' : ''}><td>${rotDia(x.dia)}</td><td class="num">${n1(x.horas)}</td><td class="num">${x.ofertas}</td><td class="num">${x.vendas}</td><td class="num">${pct1(x.conversao)}</td><td class="num">${brl(x.valorPublico)}</td></tr>`).join('')}</tbody>`;
+  }
+
   function renderColportor() {
     const sel = $('#selColportor');
     if (sel.options.length !== S.colportores.length) {
@@ -183,11 +295,19 @@
       return;
     }
     const pos = S.rankingHoje.find((r) => r.colportorId === c.id);
+    const posC = S.rankingCampanha.find((r) => r.colportorId === c.id);
+    const total = S.totalColportores ?? S.colportores.length;
+    const dc = c.desempenho?.campanha;
+    const me = mediasDaEquipe()?.campanha;
+    const m = c.meta?.definida ? c.meta : null;
+    const vsEquipe = (v, ref, fmt) => (ref == null || !dc?.diasTrabalhados ? '' : v >= ref ? ` · ▲ acima da equipe (${fmt(ref)})` : ` · ▼ abaixo da equipe (${fmt(ref)})`);
     kpis($('#kpisColportor'), [
       ['Vendido hoje (colportor)', brl(c.hoje.valor), `público ${brl(c.hoje.valorPublico)} · ${c.hoje.vendas} vendas`],
-      ['Pódio hoje', pos?.valorPublico ? `${pos.pos}º` : '—', pos?.valorPublico && pos.pos <= 3 ? 'no pódio 🏆 (venda ao público)' : `de ${S.totalColportores ?? S.colportores.length} · venda ao público`],
-      ['Campanha (colportor)', brl(c.campanha.valor), `público ${brl(c.campanha.valorPublico)} · ${c.campanha.vendas} vendas`],
-      ['Média da equipe hoje', brl0(S.kpis.valorHoje / Math.max(1, S.totalColportores ?? S.colportores.length)), ''],
+      ['Posição na campanha', posC?.valorPublico ? `${posC.pos}º de ${total}` : '—', `${pos?.valorPublico ? `${pos.pos}º no pódio de hoje${pos.pos <= 3 ? ' 🏆' : ''}` : 'hoje ainda sem pódio'} · venda ao público`],
+      ['Campanha (colportor)', brl(c.campanha.valor), `público ${brl(c.campanha.valorPublico)} · ${c.campanha.vendas} vendas${m ? ` · ${pct(m.pct)} da meta` : ''}`],
+      ['Média por dia trabalhado', dc ? brl(dc.valorPorDia) : '—', dc ? `${dc.diasTrabalhados} dia(s) trabalhado(s)${m ? ` · precisa ${brl(m.necessarioPorDia)}/dia ${dc.valorPorDia >= m.necessarioPorDia ? '✅' : '⚠️'}` : ''}${vsEquipe(dc.valorPorDia, me?.valorPorDia, brl)}` : ''],
+      ['Ofertas por dia trabalhado', dc ? n1(dc.ofertasPorDia) : '—', dc ? `${dc.ofertas} ofertas na campanha · conversão ${pct1(dc.conversao)}${vsEquipe(dc.ofertasPorDia, me?.ofertasPorDia, n1)}` : 'preencha o Relatório do dia'],
+      ['Faltam', m ? `${m.diasRestantes} dia(s)` : '—', m ? `para ${brl(m.falta)} da meta${m.ate ? ` · até ${dataBr(m.ate)}` : ''}` : 'defina a sua meta abaixo'],
     ]);
     renderMetaPessoal(c);
     $('#fechColportor').outerHTML = `<span id="fechColportor">${chipRelato(c)}</span>`;
