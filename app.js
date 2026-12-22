@@ -1151,6 +1151,22 @@
   };
 
   document.addEventListener('change', async (e) => {
+    const sp = e.target.closest('[data-perfil-de]');
+    if (sp) {
+      const { perfilDe: id, nome, atual } = sp.dataset;
+      const novo = sp.value;
+      const aviso = novo === 'colportor'
+        ? `Mudar ${nome} para Colportor?\n\nNo próximo acesso, o app pede só o curso, o segmento, o local e a meta. Ao enviar, ${nome} entra direto como colportor, sem nova aprovação.`
+        : atual === 'colportor'
+          ? `Mudar ${nome} para ${PERFIS[novo]}?\n\n${nome} sai do ranking e as vendas registradas como colportor são apagadas.`
+          : `Mudar ${nome} para ${PERFIS[novo]}?`;
+      if (!confirm(aviso)) { sp.value = atual; return; }
+      try {
+        const r = await post(`/api/pessoas/${id}/perfil`, { perfil: novo });
+        toast(r.completarCadastro ? `✅ ${nome} agora é Colportor. No próximo acesso, completa o cadastro.` : `✅ ${nome} agora é ${PERFIS[r.perfil]}.`, { ms: 7000 });
+      } catch (err) { sp.value = atual; toast(err.message); }
+      return;
+    }
     const loc = e.target.closest('[data-local-colp]');
     if (loc) { try { await post(`/api/colportores/${loc.dataset.localColp}/local`, { localId: loc.value }); toast('📍 Local atualizado.'); } catch (err) { toast(err.message); } return; }
     const s = e.target.closest('[data-grupo]');
@@ -1174,7 +1190,9 @@
       <li><div><b>${esc(p.nome)}</b><small>${esc(p.regiao || '')}${p.curso ? ` · ${esc(p.curso)}` : ''}${p.faculdade ? ` · ${esc(p.faculdade)}` : ''}${p.segmento ? ` · ${esc(p.segmento)}` : ''}${p.perfil === 'colportor' && !ehDir ? ` · ${p.liderId ? `líder ${esc(nomeLider(p.liderId) || '')}` : 'sem líder'}` : ''}</small>
         ${p.perfil === 'colportor' && ehDir && S.locais.some((l) => l.tipo !== 'sede') ? `<select data-local-colp="${p.id}" style="margin-top:6px;padding:6px 8px;font-size:13px"><option value="">Local…</option>${S.locais.filter((l) => l.tipo !== 'sede').map((l) => `<option value="${l.id}" ${p.localId === l.id ? 'selected' : ''}>📍 ${esc(l.rotulo)}</option>`).join('')}</select>` : ''}
         ${p.perfil === 'colportor' && ehDir && lids.length ? `<select data-grupo="${p.id}" style="margin-top:6px;padding:6px 8px;font-size:13px"><option value="">Sem líder</option>${lids.map((l) => `<option value="${l.id}" ${p.liderId === l.id ? 'selected' : ''}>Líder ${esc(l.nome)}</option>`).join('')}</select>` : ''}</div>
-        <span class="chip${p.perfil === 'diretor' ? ' ok' : p.perfil === 'lider' ? ' warn' : ''}"${p.perfil === 'lider' ? ` style="background:${corLider(p.id)};color:#fff"` : ''}>${PERFIS[p.perfil]}</span></li>`).join('')
+        ${ehDir && p.id !== eu?.diretor?.id
+          ? `<select class="sel-perfil" data-perfil-de="${p.id}" data-nome="${esc(p.nome)}" data-atual="${p.perfil}" title="Corrigir o perfil">${Object.entries(PERFIS).map(([k, v]) => `<option value="${k}" ${p.perfil === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+          : `<span class="chip${p.perfil === 'diretor' ? ' ok' : p.perfil === 'lider' ? ' warn' : ''}"${p.perfil === 'lider' ? ` style="background:${corLider(p.id)};color:#fff"` : ''}>${PERFIS[p.perfil]}</span>`}</li>`).join('')
       : '<li class="vazio">Ninguém cadastrado ainda. O primeiro Diretor a se cadastrar entra direto.</li>';
   }
 
@@ -1868,6 +1886,14 @@
     if (!fc.nome.value && md.nome) fc.nome.value = md.nome;
     if (!fc.apelido.value && md.apelido) fc.apelido.value = md.apelido;
     if (!fc.telefone.value && md.telefone) fc.telefone.value = md.telefone;
+    if (eu.refazer) {
+      const z = eu.refazer;
+      fc.nome.value = z.nome || fc.nome.value; fc.apelido.value = z.apelido || fc.apelido.value;
+      fc.telefone.value = z.telefone || fc.telefone.value; if (z.cidade && !fc.cidade.value) fc.cidade.value = z.cidade;
+      $(`.perfil[data-perfil="${z.perfil}"]`)?.click();
+      toast(`O Diretor mudou o seu perfil para ${PERFIS[z.perfil]}. Complete o cadastro: é rapidinho.`, { ms: 9000 });
+      return;
+    }
     if (eu.semDiretor) toast('Você é o primeiro: cadastre-se como Diretor para liberar a equipe.', { ms: 9000 });
   }
   // ---------- Modo apresentação (só na DEMONSTRAÇÃO, só o Diretor): vendas fictícias chegando sozinhas ----------

@@ -782,3 +782,5 @@ body.so-colportor #aba-cadastro .col-dir { display: none; }
 .cad-passo label.op-meta { flex-direction: row; font-size: 14px; color: var(--txt, inherit); }
 .cad-passo .opcoes-meta { grid-template-columns: 1fr; margin: 10px 0 14px; }
 .cad-passo .op-meta input { width: auto; flex: none; margin-top: 3px; }
+
+.sel-perfil { padding: 5px 8px; font-size: 13px; font-weight: 700; border-radius: 999px; max-width: 130px; flex: none; }
