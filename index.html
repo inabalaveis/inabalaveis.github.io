@@ -533,6 +533,8 @@
       <p id="dlgColportor" class="dica"></p>
       <label>Produto <select id="fProduto" required></select></label>
       <label>Quantidade <input id="fQtd" type="number" min="1" max="999" value="1" required /></label>
+      <label>Data da venda <input id="fDia" type="date" required /></label>
+      <p id="fDiaDica" class="dica" hidden>Venda de um dia anterior: entra no relatório daquele dia.</p>
       <fieldset>
         <legend>Pagamento</legend>
         <div id="fPagamento" class="opcoes-pag"></div>
@@ -624,7 +626,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=980f604ec4"></script>
+  <script src="app.js?v=f19ace341d"></script>
   <script src="painel.js?v=a3166408d8"></script>
 </body>
 </html>

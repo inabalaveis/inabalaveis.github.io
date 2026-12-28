@@ -812,6 +812,8 @@
     $('#fProduto').innerHTML = ordem.map((g) => `<optgroup label="${esc(g)}">${grupos[g].map((p) =>
       `<option value="${p.id}">${esc(p.nomeCurto || p.nome)} — ${brl(p.preco)}${p.precoPublico && p.precoPublico !== p.preco ? ` (público ${brl(p.precoPublico)})` : ''}</option>`).join('')}</optgroup>`).join('');
     $('#fQtd').value = 1;
+    $('#fDia').value = S.hoje; $('#fDia').max = S.hoje; $('#fDia').min = S.campanha?.inicio || '';
+    $('#fDiaDica').hidden = true;
     $('#fPagamento').innerHTML = PAGAMENTOS.map((p, i) => `<label><input type="radio" name="pag" value="${p}" ${i === 0 ? 'checked' : ''}/> ${p}</label>`).join('');
     $('#btnSalvar').disabled = false;
     $('#formVenda').dataset.chave = uuid();   // uma chave por venda: cliques repetidos não duplicam
@@ -820,6 +822,7 @@
   };
   $('#fProduto').onchange = atualizarTotal;
   $('#fQtd').oninput = atualizarTotal;
+  $('#fDia').onchange = () => { $('#fDiaDica').hidden = !$('#fDia').value || $('#fDia').value === S.hoje; };
   $('#btnCancelar').onclick = () => dlg.close();
   $('#formVenda').onsubmit = async (e) => {
     e.preventDefault();
@@ -828,10 +831,12 @@
       const r = await post('/api/vendas', {
         colportorId, produtoId: $('#fProduto').value, qtd: Number($('#fQtd').value),
         pagamento: document.querySelector('input[name=pag]:checked')?.value, chave: $('#formVenda').dataset.chave,
+        ...($('#fDia').value && $('#fDia').value !== S.hoje ? { dia: $('#fDia').value } : {}),
       });
       dlg.close();
       if (r.duplicada) return;   // envio repetido da mesma venda: já registrada, não avisa de novo
-      toast(`✅ Venda registrada: ${r.resumo}`, { acao: 'Desfazer', onAcao: () => desfazer(r.venda.id), ms: 10000 });
+      const dataTxt = r.venda.dia !== S.hoje ? ` (dia ${r.venda.dia.slice(8, 10)}/${r.venda.dia.slice(5, 7)})` : '';
+      toast(`✅ Venda registrada${dataTxt}: ${r.resumo}`, { acao: 'Desfazer', onAcao: () => desfazer(r.venda.id), ms: 10000 });
     } catch (err) {
       $('#btnSalvar').disabled = false;
       toast(err.message);
