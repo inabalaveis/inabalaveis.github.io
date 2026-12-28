@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=fa7ae704cb" />
+  <link rel="stylesheet" href="style.css?v=3907ae94ca" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* iPhones mais antigos (iOS < 15.4): recursos que o app usa */
     (function () {
@@ -70,6 +70,7 @@
       <button data-aba="painel"><span class="mi">📊</span>Painel</button>
       <button data-aba="colportor"><span class="mi">📚</span>Colportor</button>
       <button data-aba="relatorio"><span class="mi">📋</span><span id="rotMenuRel">Relatório</span></button>
+      <button data-aba="pedidos"><span class="mi">📦</span>Pedidos</button>
       <button data-aba="ranking"><span class="mi">🏆</span>Ranking</button>
       <button data-aba="lideres"><span class="mi">👥</span>Líderes</button>
       <button data-aba="gestao"><span class="mi">📋</span>Gestão</button>
@@ -151,6 +152,13 @@
             <button class="btn primario">Salvar meta</button>
           </div>
         </form>
+      </div>
+      <div class="cartao" id="cardSaldo">
+        <div class="cartao-topo"><h2>💼 Meu saldo</h2><button class="btn pequeno btn-verde" id="btnRecebimento" type="button">＋ Recebimento</button></div>
+        <div id="saldoHero" class="saldo-hero"></div>
+        <div id="saldoFluxo" class="fluxo"></div>
+        <div id="saldoTiles" class="tiles"></div>
+        <div id="saldoContas"></div>
       </div>
       <div class="duas-colunas">
         <div class="cartao">
@@ -263,6 +271,20 @@
     </section>
 
     <!-- Ranking e pódio -->
+    <!-- Pedidos: encomendas para entregar (não contam para a meta: projeção de compra) -->
+    <section id="aba-pedidos" class="aba">
+      <div id="pedidosHero" class="hero hero-roxo"></div>
+      <div id="kpisPedidos" class="kpis"></div>
+      <div class="cartao">
+        <div class="cartao-topo"><h2>📦 Pedidos abertos</h2><span class="dica" id="pedidosDica"></span></div>
+        <div id="listaPedidos"></div>
+      </div>
+      <div class="cartao" id="cardReceberEquipe" hidden>
+        <div class="cartao-topo"><h2>💼 Saldo e a receber no campo</h2><span class="dica">por colportor</span></div>
+        <div class="tabela-wrap"><table id="tabReceber" class="tab-cores"></table></div>
+      </div>
+    </section>
+
     <section id="aba-ranking" class="aba">
       <div class="cartao" id="cardDesafios">
         <div class="cartao-topo"><h2>🔥 Desafios</h2><button class="btn" id="btnNovoDesafio" type="button" hidden>＋ Novo desafio</button></div>
@@ -533,7 +555,7 @@
 
   <dialog id="dlgVenda">
     <form id="formVenda" method="dialog">
-      <h2>Nova venda</h2>
+      <div class="dlg-topo"><span class="dlg-ico">🛒</span><h2>Nova venda</h2></div>
       <p id="dlgColportor" class="dica"></p>
       <label>Produto <select id="fProduto" required></select></label>
       <label>Quantidade <input id="fQtd" type="number" min="1" max="999" value="1" required /></label>
@@ -543,12 +565,82 @@
         <legend>Pagamento</legend>
         <div id="fPagamento" class="opcoes-pag"></div>
       </fieldset>
+      <div id="fParcBox" class="parc-box" hidden>
+        <p class="dica">📅 <b>Parcelado no campo:</b> a entrada precisa cobrir pelo menos o preço de compra (o depósito no SELS). O restante fica a receber.</p>
+        <div class="form-2">
+          <label>Entrada recebida (R$) <input id="fEntrada" inputmode="decimal" autocomplete="off" /></label>
+          <label>Restante em quantas vezes <input id="fParcelas" type="number" min="1" max="24" value="1" /></label>
+        </div>
+        <label>Nome do cliente <input id="fCliente" maxlength="60" autocomplete="off" /></label>
+        <label>Telefone do cliente <small class="dica">(opcional)</small> <input id="fTelCliente" inputmode="tel" maxlength="30" autocomplete="off" /></label>
+      </div>
       <label>Valor final que o cliente pagou <small class="dica">(opcional · ex.: no crédito com a taxa do cartão)</small>
         <input id="fValorFinal" inputmode="decimal" autocomplete="off" placeholder="" /></label>
       <p id="fTotal" class="total"></p>
       <div class="dlg-acoes">
         <button type="button" id="btnCancelar" class="btn">Cancelar</button>
         <button id="btnSalvar" class="btn primario">Registrar venda</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgReceb">
+    <form id="formReceb" class="form-dlg" method="dialog">
+      <div class="dlg-topo dlg-verde"><span class="dlg-ico">💵</span><h2>Recebimento</h2></div>
+      <p class="dica">Dinheiro recebido depois, de uma venda já registrada. <b>Não conta para a meta</b> (a venda já contou): entra no seu saldo.</p>
+      <label>De quem <select id="rConta"></select></label>
+      <label id="rClienteLbl">Nome do cliente <input id="rCliente" maxlength="60" autocomplete="off" /></label>
+      <label>Valor recebido (R$) <input id="rValor" inputmode="decimal" autocomplete="off" required /></label>
+      <p id="rInfo" class="dica"></p>
+      <div class="dlg-acoes">
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button class="btn primario" id="rSalvar">Registrar recebimento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgPedido">
+    <form id="formPedido" class="form-dlg" method="dialog">
+      <div class="dlg-topo dlg-roxo"><span class="dlg-ico">📦</span><h2>Novo pedido</h2></div>
+      <p id="pColportor" class="dica"></p>
+      <label>Nome do cliente <input id="pCliente" maxlength="60" required autocomplete="off" /></label>
+      <label>Telefone / contato <input id="pTelefone" inputmode="tel" maxlength="30" autocomplete="off" /></label>
+      <label>Endereço <input id="pEndereco" maxlength="160" autocomplete="off" /></label>
+      <label>Dia da entrega <input id="pEntrega" type="date" required /></label>
+      <fieldset>
+        <legend>Livros</legend>
+        <div id="pItens" class="ped-itens"></div>
+        <button type="button" class="link" id="pMaisItem">＋ adicionar outro livro</button>
+      </fieldset>
+      <label>Observação <small class="dica">(opcional)</small> <input id="pObs" maxlength="200" autocomplete="off" /></label>
+      <p id="pTotal" class="total-dlg"></p>
+      <p class="dica">Você recebe um lembrete pelo WhatsApp na véspera (20h) e no dia (7h).</p>
+      <div class="dlg-acoes">
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button class="btn primario" id="pSalvar">Salvar pedido</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgEntregar">
+    <form id="formEntregar" class="form-dlg" method="dialog">
+      <div class="dlg-topo dlg-verde"><span class="dlg-ico">✅</span><h2>Pedido entregue</h2></div>
+      <p id="eResumo" class="dica"></p>
+      <fieldset>
+        <legend>Pagamento</legend>
+        <div id="ePagamento" class="opcoes-pag"></div>
+      </fieldset>
+      <div id="eParcBox" class="parc-box" hidden>
+        <p class="dica">A entrada precisa cobrir pelo menos o preço de compra (o depósito no SELS).</p>
+        <div class="form-2">
+          <label>Entrada recebida (R$) <input id="eEntrada" inputmode="decimal" autocomplete="off" /></label>
+          <label>Restante em quantas vezes <input id="eParcelas" type="number" min="1" max="24" value="1" /></label>
+        </div>
+      </div>
+      <p class="dica">Ao confirmar, o pedido vira venda e passa a contar para a meta (valor de compra).</p>
+      <div class="dlg-acoes">
+        <button type="button" class="btn" data-fechar>Voltar</button>
+        <button class="btn primario" id="eSalvar">Confirmar entrega</button>
       </div>
     </form>
   </dialog>
@@ -632,7 +724,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=40e37913da"></script>
+  <script src="app.js?v=5af3fa7b32"></script>
   <script src="painel.js?v=0f92dcaeb0"></script>
 </body>
 </html>

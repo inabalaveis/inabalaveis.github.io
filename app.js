@@ -12,11 +12,16 @@
     get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignora */ } },
   };
-  const PAGAMENTOS = ['Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito'];
+  const PARCELADO = 'Parcelado no campo';
+  const PAGAMENTOS = ['Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito', 'Cheque', PARCELADO];
+  const DIZIMO = 0.1;
+  const dizimoDe = (compra) => Math.round(compra * DIZIMO * 100) / 100;
+  const ICO_PAG = { Pix: '⚡', Dinheiro: '💵', 'Cartão de crédito': '💳', 'Cartão de débito': '🏧', Cheque: '🧾', [PARCELADO]: '📅' };
+  const opcoesPag = (nome) => PAGAMENTOS.map((p, i) => `<label><input type="radio" name="${nome}" value="${p}" ${i === 0 ? 'checked' : ''}/> <span class="pg-ico">${ICO_PAG[p]}</span> ${p === PARCELADO ? 'Parcelado no campo' : p}</label>`).join('');
 
   let S = null;
-  const ABAS = ['painel', 'colportor', 'relatorio', 'gestao', 'ranking', 'lideres', 'mapa', 'meta', 'cadastro'];
-  const TITULOS = { painel: 'Painel', colportor: 'Colportor', relatorio: 'Relatório diário', gestao: 'Gestão', ranking: 'Ranking', lideres: 'Líderes', mapa: 'Mapa', meta: 'Meta', cadastro: 'Cadastro' };
+  const ABAS = ['painel', 'colportor', 'relatorio', 'pedidos', 'gestao', 'ranking', 'lideres', 'mapa', 'meta', 'cadastro'];
+  const TITULOS = { painel: 'Painel', colportor: 'Colportor', relatorio: 'Relatório diário', pedidos: 'Pedidos', gestao: 'Gestão', ranking: 'Ranking', lideres: 'Líderes', mapa: 'Mapa', meta: 'Meta', cadastro: 'Cadastro' };
   const HASH_INICIAL = location.hash; // guarda o retorno do link de "nova senha" antes de a aba reescrever o endereço
   let aba = ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('aba', 'painel');
   let colportorId = store.get('colportor', '');
@@ -105,7 +110,7 @@
 
   // ---------- Render ----------
   // Colportor: só o painel dele e o ranking geral. O resto é de Diretor e Líder/Caixa.
-  const ABAS_COLPORTOR = ['colportor', 'relatorio', 'ranking'];
+  const ABAS_COLPORTOR = ['colportor', 'relatorio', 'pedidos', 'ranking'];
   const soColportor = () => Boolean(S?.soColportor || (eu?.colportor && !eu?.gestor));
   function render() {
     if (!S) return;
@@ -116,6 +121,7 @@
       if (!S.colportores.some((x) => x.id === colportorId)) colportorId = S.colportores[0]?.id;
       renderColportor();
       renderRelatorio();
+      renderPedidos();
       renderRanking();
       return;
     }
@@ -124,6 +130,7 @@
     if (!S.colportores.some((x) => x.id === colportorId)) colportorId = S.colportores[0]?.id;
     renderColportor();
     renderRelatorio();
+    renderPedidos();
     renderGestao();
     renderRanking();
     renderMapa();
@@ -365,13 +372,14 @@
       ['Campanha', brl(c.campanha.valor), `valor de compra · ${c.campanha.vendas} vendas${c.campanha.credito ? ` · ＋${brl(c.campanha.credito)} acima da tabela` : ''}`, { cor: 'verde', ico: '💰' }],
     ]);
     renderMetaPessoal(c);
+    renderSaldo(c);
     $('#fechColportor').outerHTML = `<span id="fechColportor">${chipRelato(c)}</span>`;
 
     const vendas = S.vendasHoje.filter((v) => v.colportorId === c.id);
     $('#listaVendasColportor').innerHTML = vendas.length ? vendas.map((v) => `
       <li class="${v.desfeita ? 'desfeita' : ''} ${novas.has(v.id) ? 'nova' : ''}">
         <span class="hora">${hora(v.criadaEm)}</span>
-        <span class="desc">${v.qtd}x ${esc(v.produto)}${difTabela(v)}<span class="origem">${v.origem === 'whatsapp' ? 'WhatsApp' : 'app'}</span>${v.lancadaPor ? `<span class="origem">lançada por ${esc(lancadoPor(v.lancadaPor))}</span>` : ''}${v.correcoes ? '<span class="origem">corrigida</span>' : ''}</span>
+        <span class="desc">${v.qtd}x ${esc(v.produto)}${difTabela(v)}${v.pagamento === PARCELADO ? '<span class="origem">📅 parcelado</span>' : ''}${v.pedidoId ? '<span class="origem">📦 pedido</span>' : ''}<span class="origem">${v.origem === 'whatsapp' ? 'WhatsApp' : 'app'}</span>${v.lancadaPor ? `<span class="origem">lançada por ${esc(lancadoPor(v.lancadaPor))}</span>` : ''}${v.correcoes ? '<span class="origem">corrigida</span>' : ''}</span>
         <span class="val">${brl(v.valor)}<small class="pub">público ${brl(v.valorPublico ?? v.valor)}</small></span>
         ${v.desfeita ? '<span class="dica">desfeita</span>' : `<button class="btn pequeno" data-desfazer="${v.id}">Desfazer</button>`}
       </li>`).join('') : '<li class="vazio">Nenhuma venda hoje. Toque em <b>＋ Nova venda</b> ou envie pelo WhatsApp.</li>';
@@ -901,7 +909,20 @@
     const vf = paraNumero($('#fValorFinal').value);
     const dif = vf ? vf - tabela : 0;
     $('#fValorFinal').placeholder = p ? `tabela ${brl(tabela)}` : '';
-    $('#fTotal').innerHTML = p ? `Compra (conta para a meta): <b>${brl(p.preco * q)}</b> · tabela ao público ${brl(tabela)}${vf && Math.abs(dif) >= 0.01 ? `<br><span class="acima"${dif < 0 ? ' style="color:var(--c-vermelho)"' : ''}>${dif > 0 ? '＋' : '−'}${brl(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'} da tabela · crédito seu</span>` : ''}` : '';
+    const compra = p ? p.preco * q : 0;
+    const parc = document.querySelector('input[name=pag]:checked')?.value === PARCELADO;
+    $('#fParcBox').hidden = !parc;
+    if (parc && p) {
+      const ent = paraNumero($('#fEntrada').value);
+      $('#fEntrada').placeholder = `mínimo ${brl(compra)}`;
+      const falta = (vf || tabela) - ent;
+      $('#fParcInfo')?.remove();
+      const np = Math.max(1, Number($('#fParcelas').value) || 1);
+      if (ent) $('#fParcBox').insertAdjacentHTML('beforeend', ent + 0.005 < compra
+        ? `<p id="fParcInfo" class="parc-info ruim">⚠️ A entrada não cobre a compra (${brl(compra)}). O que não está pago vai para Pedidos.</p>`
+        : `<p id="fParcInfo" class="parc-info bom">${falta > 0.005 ? `📅 Fica a receber <b>${brl(falta)}</b> em ${np}x de ${brl(falta / np)}` : '✅ A entrada paga tudo'}</p>`);
+    }
+    $('#fTotal').innerHTML = p ? `Compra (conta para a meta): <b>${brl(compra)}</b> · dízimo ${brl(dizimoDe(compra))} · ao público ${brl(tabela)}${vf && Math.abs(dif) >= 0.01 ? `<br><span class="acima"${dif < 0 ? ' style="color:var(--c-vermelho)"' : ''}>${dif > 0 ? '＋' : '−'}${brl(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'} da tabela · crédito seu</span>` : ''}` : '';
   }
   $('#btnNovaVenda').onclick = () => {
     if (!S) return;
@@ -916,7 +937,9 @@
     $('#fValorFinal').value = '';
     $('#fDia').value = S.hoje; $('#fDia').max = S.hoje; $('#fDia').min = S.campanha?.inicio || '';
     $('#fDiaDica').hidden = true;
-    $('#fPagamento').innerHTML = PAGAMENTOS.map((p, i) => `<label><input type="radio" name="pag" value="${p}" ${i === 0 ? 'checked' : ''}/> ${p}</label>`).join('');
+    $('#fPagamento').innerHTML = opcoesPag('pag');
+    for (const id of ['#fEntrada', '#fCliente', '#fTelCliente']) $(id).value = '';
+    $('#fParcelas').value = 1;
     $('#btnSalvar').disabled = false;
     $('#formVenda').dataset.chave = uuid();   // uma chave por venda: cliques repetidos não duplicam
     atualizarTotal();
@@ -924,28 +947,264 @@
   };
   const paraNumero = (t) => { const s = String(t || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); const n = Number(s); return s && Number.isFinite(n) && n > 0 ? n : 0; };
   $('#fValorFinal').oninput = atualizarTotal;
+  $('#fPagamento').onchange = atualizarTotal;
+  $('#fEntrada').oninput = atualizarTotal;
+  $('#fParcelas').oninput = atualizarTotal;
   $('#fProduto').onchange = atualizarTotal;
   $('#fQtd').oninput = atualizarTotal;
   $('#fDia').onchange = () => { $('#fDiaDica').hidden = !$('#fDia').value || $('#fDia').value === S.hoje; };
   $('#btnCancelar').onclick = () => dlg.close();
   $('#formVenda').onsubmit = async (e) => {
     e.preventDefault();
+    const pagamento = document.querySelector('input[name=pag]:checked')?.value;
+    const parc = pagamento === PARCELADO;
+    if (parc) {
+      const p = S.produtos.find((x) => x.id === $('#fProduto').value);
+      const compra = p ? p.preco * (Number($('#fQtd').value) || 1) : 0;
+      if (paraNumero($('#fEntrada').value) + 0.005 < compra) { toast(`A entrada precisa cobrir o preço de compra (${brl(compra)}). O que não está pago, anote em Pedidos.`); return; }
+      if (!$('#fCliente').value.trim()) { toast('Informe o nome do cliente do parcelado.'); $('#fCliente').focus(); return; }
+    }
     $('#btnSalvar').disabled = true;
     try {
       const r = await post('/api/vendas', {
         colportorId, produtoId: $('#fProduto').value, qtd: Number($('#fQtd').value),
-        pagamento: document.querySelector('input[name=pag]:checked')?.value, chave: $('#formVenda').dataset.chave,
+        pagamento, chave: $('#formVenda').dataset.chave,
+        ...(parc ? { entrada: paraNumero($('#fEntrada').value), parcelas: Number($('#fParcelas').value) || 1, cliente: $('#fCliente').value.trim(), telefone: $('#fTelCliente').value.trim() } : {}),
         ...($('#fDia').value && $('#fDia').value !== S.hoje ? { dia: $('#fDia').value } : {}),
         ...(paraNumero($('#fValorFinal').value) ? { valorFinal: paraNumero($('#fValorFinal').value) } : {}),
       });
       dlg.close();
       if (r.duplicada) return;   // envio repetido da mesma venda: já registrada, não avisa de novo
       const dataTxt = r.venda.dia !== S.hoje ? ` (dia ${r.venda.dia.slice(8, 10)}/${r.venda.dia.slice(5, 7)})` : '';
-      toast(`✅ Venda registrada${dataTxt}: ${r.resumo}`, { acao: 'Desfazer', onAcao: () => desfazer(r.venda.id), ms: 10000 });
+      toast(`✅ Venda registrada${dataTxt}: ${r.resumo}${r.conta?.pendente ? ` · a receber de ${r.conta.cliente}: ${brl(r.conta.pendente)}` : ''}`, { acao: 'Desfazer', onAcao: () => desfazer(r.venda.id), ms: 10000 });
     } catch (err) {
       $('#btnSalvar').disabled = false;
       toast(err.message);
     }
+  };
+
+  // ---------- Meu saldo (dízimo, lucro e a receber no campo) ----------
+  const diaBr = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  function renderSaldo(c) {
+    const f = c?.financeiro;
+    $('#cardSaldo').hidden = !f;
+    if (!f) return;
+    $('#saldoHero').innerHTML = `
+      <div class="sh-rot">✨ Meu lucro na campanha</div>
+      <div class="sh-val">${brl(f.lucro)}</div>
+      <div class="sh-sub">recebido − compra − dízimo de 10%</div>
+      <div class="hero-chips">
+        <span>💵 Recebido <b>${brl(f.recebido)}</b></span>
+        ${f.aReceber ? `<span class="ch-laranja">📅 A receber <b>${brl(f.aReceber)}</b></span><span>🔮 Lucro previsto <b>${brl(f.lucroPrevisto)}</b></span>` : '<span>📅 Nada a receber no campo</span>'}
+      </div>`;
+    // para onde vai o dinheiro das vendas: compra (SELS) · dízimo · lucro · a receber
+    const total = f.recebido + f.aReceber;
+    const parte = (v) => (total > 0 ? Math.max(0, (v / total) * 100) : 0);
+    $('#saldoFluxo').innerHTML = total > 0 ? `
+      <div class="fluxo-barra" role="img" aria-label="Divisão do valor das vendas">
+        <i class="fx-compra" style="width:${parte(f.compra)}%"></i><i class="fx-dizimo" style="width:${parte(f.dizimo)}%"></i><i class="fx-lucro" style="width:${parte(Math.max(0, f.lucro))}%"></i><i class="fx-receber" style="width:${parte(f.aReceber)}%"></i>
+      </div>
+      <div class="fluxo-leg">
+        <span><i style="background:var(--c-azul)"></i>Compra <b>${brl(f.compra)}</b></span>
+        <span><i style="background:var(--c-roxo)"></i>Dízimo <b>${brl(f.dizimo)}</b></span>
+        <span><i style="background:var(--c-verde)"></i>Lucro <b>${brl(f.lucro)}</b></span>
+        ${f.aReceber ? `<span><i style="background:var(--c-laranja)"></i>A receber <b>${brl(f.aReceber)}</b></span>` : ''}
+      </div>` : '<p class="dica">Quando você registrar vendas, aparece aqui para onde vai cada real: compra, dízimo e lucro.</p>';
+    $('#saldoTiles').innerHTML = [
+      tile('azul', '🛒', 'Compra · meta', brl(f.compra), 'só isto conta para a meta'),
+      tile('roxo', '🙏', 'Dízimo 10%', brl(f.dizimo), `depósito SELS <b>${brl(f.deposito)}</b>`),
+      tile('teal', '💵', 'Recebido', brl(f.recebido), `à vista ${brl(f.aVista)}${f.entradas ? ` · entradas ${brl(f.entradas)}` : ''}${f.recebimentos ? ` · depois ${brl(f.recebimentos)}` : ''}`),
+      tile('rosa', '📦', 'Pedidos', `${f.pedidos.qtd}`, f.pedidos.qtd ? `<b>${brl(f.pedidos.compra)}</b> de compra · fora da meta` : 'nenhum pedido aberto'),
+    ].join('');
+    $('#saldoContas').innerHTML = f.contas?.length ? `<div class="contas-lista"><div class="contas-titulo">📅 A receber no campo · ${f.contas.length} cliente${f.contas.length === 1 ? '' : 's'}</div>${f.contas.map((s) => `
+      <div class="conta-item">
+        <div class="conta-av">${esc(iniciaisDe(s.cliente))}</div>
+        <div class="desc"><b>${esc(s.cliente)}</b>${s.telefone ? ` · <span class="dica">${esc(s.telefone)}</span>` : ''}<small>${esc(s.itens.join(', '))} · desde ${diaBr(s.dia)}</small>
+          <div class="conta-prog" title="já pagou ${brl(s.recebido)} de ${brl(s.total)}"><i style="width:${Math.min(100, (s.recebido / (s.total || 1)) * 100)}%"></i></div>
+          <small>pagou ${brl(s.recebido)} de ${brl(s.total)}</small></div>
+        <div class="conta-lado"><span class="val">${brl(s.pendente)}<small> · ${s.parcelasRestantes}x de ${brl(s.valorParcela)}</small></span>
+          <button class="btn pequeno btn-verde" data-receber="${s.id}">💵 Recebi</button></div>
+      </div>`).join('')}</div>` : '';
+  }
+  const dlgReceb = $('#dlgReceb');
+  function abrirRecebimento(contaId = '') {
+    const c = S.colportores.find((x) => x.id === colportorId);
+    const contas = c?.financeiro?.contas || [];
+    $('#rConta').innerHTML = contas.map((s) => `<option value="${s.id}">${esc(s.cliente)} — falta ${brl(s.pendente)}</option>`).join('') + '<option value="">Outra venda anterior (só crédito)</option>';
+    $('#rConta').value = contaId || (contas[0]?.id ?? '');
+    $('#rCliente').value = ''; $('#rValor').value = '';
+    $('#formReceb').dataset.chave = uuid();
+    $('#rSalvar').disabled = false;
+    atualizarReceb();
+    dlgReceb.showModal();
+  }
+  function atualizarReceb() {
+    const c = S.colportores.find((x) => x.id === colportorId);
+    const s = (c?.financeiro?.contas || []).find((x) => x.id === $('#rConta').value);
+    $('#rClienteLbl').hidden = Boolean(s);
+    $('#rValor').placeholder = s ? `parcela ${brl(s.valorParcela)}` : '';
+    $('#rInfo').innerHTML = s ? `${esc(s.cliente)} deve <b>${brl(s.pendente)}</b> (${s.parcelasRestantes}x de ${brl(s.valorParcela)}).` : 'Crédito de uma venda que já foi registrada antes.';
+  }
+  $('#rConta').onchange = atualizarReceb;
+  $('#btnRecebimento').onclick = () => abrirRecebimento();
+  $('#formReceb').onsubmit = async (e) => {
+    e.preventDefault();
+    const contaId = $('#rConta').value || null;
+    if (!contaId && !$('#rCliente').value.trim()) { toast('Informe de quem você recebeu.'); return; }
+    $('#rSalvar').disabled = true;
+    try {
+      const r = await post('/api/recebimentos', { colportorId, contaId, cliente: $('#rCliente').value.trim(), valor: paraNumero($('#rValor').value), chave: $('#formReceb').dataset.chave });
+      dlgReceb.close();
+      const id = r.recebimento.id;
+      toast(`✅ Recebimento: ${brl(r.recebimento.valor)} de ${r.recebimento.cliente}${r.conta ? (r.conta.pendente > 0 ? ` · falta ${brl(r.conta.pendente)}` : ' · quitado! 🎉') : ''} (não conta para a meta)`, {
+        acao: 'Desfazer', ms: 10000,
+        onAcao: async () => { try { await post(`/api/recebimentos/${id}/desfazer`); toast('↩️ Recebimento desfeito.'); } catch (err) { toast(err.message); } },
+      });
+    } catch (err) { $('#rSalvar').disabled = false; toast(err.message); }
+  };
+
+  // ---------- Pedidos (projeção de compra: não contam para a meta) ----------
+  function pedidosVisiveis() {
+    if (soColportor()) return S.colportores[0]?.financeiro?.listaPedidos || [];
+    return S.financeiro?.pedidos || [];
+  }
+  function renderPedidos() {
+    const gestao = !soColportor();
+    const lista = pedidosVisiveis();
+    const compra = lista.reduce((s, p) => s + p.compra, 0);
+    const publico = lista.reduce((s, p) => s + p.publico, 0);
+    const semana = lista.filter((p) => p.entrega <= addDias(S.hoje, 7));
+    const atrasados = lista.filter((p) => p.entrega < S.hoje).length;
+    const meu = S.colportores.find((x) => x.id === colportorId);
+    $('#pedidosHero').innerHTML = `
+      <div class="hero-topo"><span>🔮 Projeção de compra · pedidos abertos</span><span class="hero-hora">${gestao ? 'todos os colportores' : 'só você vê os seus'}</span></div>
+      <div class="ph-linha"><div><div class="hero-valor">${brl(compra)}</div><div class="hero-sub">ao público ${brl(publico)} · não conta para a meta até a entrega</div></div>
+        <button id="btnNovoPedido" class="btn" type="button" ${meu ? '' : 'disabled'}>＋ Novo pedido</button></div>
+      <div class="hero-chips"><span>📦 ${lista.length} pedido${lista.length === 1 ? '' : 's'}</span><span>🗓️ ${semana.length} nos próximos 7 dias</span>${atrasados ? `<span class="desce">⚠️ ${atrasados} atrasado${atrasados === 1 ? '' : 's'}</span>` : ''}</div>`;
+    $('#btnNovoPedido').onclick = abrirNovoPedido;
+    const hojeN = lista.filter((p) => p.entrega === S.hoje).length;
+    kpis($('#kpisPedidos'), [
+      ['Entregar hoje', String(hojeN), hojeN ? 'confira os endereços' : 'nenhuma entrega hoje', { cor: 'verde', ico: '🚚' }],
+      ['Próximos 7 dias', brl(semana.reduce((s, p) => s + p.compra, 0)), `${semana.length} entrega(s) · compra`, { cor: 'teal', ico: '🗓️' }],
+      gestao
+        ? ['A receber no campo', brl(S.financeiro?.aReceber || 0), 'parcelados da equipe', { cor: 'laranja', ico: '📅' }]
+        : ['A receber no campo', brl(meu?.financeiro?.aReceber || 0), 'seus parcelados', { cor: 'laranja', ico: '📅' }],
+      ['Atrasados', String(atrasados), atrasados ? '<span class="val-ruim">entregar ou cancelar</span>' : 'tudo em dia', { cor: atrasados ? 'vermelho' : 'azul', ico: atrasados ? '⚠️' : '✅' }],
+    ]);
+    $('#pedidosDica').textContent = lista.length ? 'em ordem de entrega' : '';
+    $('#listaPedidos').innerHTML = lista.length ? lista.map((p) => {
+      const amanha = addDias(S.hoje, 1);
+      const cls = p.entrega < S.hoje ? 'atrasado' : p.entrega === S.hoje ? 'hoje' : p.entrega === amanha ? 'amanha' : '';
+      const quando = p.entrega < S.hoje ? 'atrasado' : p.entrega === S.hoje ? 'hoje' : p.entrega === amanha ? 'amanhã' : DIAS_SEM[new Date(`${p.entrega}T12:00:00Z`).getUTCDay()];
+      const mes = new Date(`${p.entrega}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+      const chips = p.itens.map((it) => { const pr = S.produtos.find((x) => x.id === it.produtoId); return `<span>${it.qtd}× ${esc(pr?.nomeCurto || pr?.nome || '')}</span>`; }).join('');
+      return `<div class="pedido-item ${cls}">
+        <div class="pedido-data"><small>${quando}</small><b>${p.entrega.slice(8, 10)}</b><span>${mes}</span></div>
+        <div class="pedido-info"><div class="pi-nome">${esc(p.cliente)}</div>${gestao ? `<div class="pi-colp">${esc(p.colportor)}</div>` : ''}
+          <div class="ped-chips">${chips}</div>
+          ${p.endereco ? `<small>📍 ${esc(p.endereco)}</small>` : ''}${p.telefone ? `<small>📞 ${esc(p.telefone)}</small>` : ''}${p.obs ? `<small>📝 ${esc(p.obs)}</small>` : ''}</div>
+        <div class="pedido-acoes"><span class="val">${brl(p.compra)}<small>público ${brl(p.publico)}</small></span>
+          <span class="botoes"><button class="btn pequeno btn-verde" data-entregar="${p.id}">✓ Entregue</button><button class="btn pequeno" data-cancelar-ped="${p.id}">Cancelar</button></span></div>
+      </div>`;
+    }).join('') : '<p class="vazio">Nenhum pedido aberto. Toque em <b>＋ Novo pedido</b> para anotar uma encomenda.</p>';
+    // gestão: saldo e a receber por colportor
+    $('#cardReceberEquipe').hidden = !gestao;
+    if (gestao && S.financeiro) {
+      const linhas = [...S.financeiro.porColportor].filter((x) => x.compra || x.aReceber || x.pedidos.qtd).sort((a, b) => b.aReceber - a.aReceber || b.compra - a.compra);
+      $('#tabReceber').innerHTML = `<thead><tr><th>Colportor</th><th class="num">Compra</th><th class="num">Dízimo</th><th class="num">Recebido</th><th class="num">Lucro</th><th class="num">A receber</th><th class="num">Pedidos</th></tr></thead><tbody>${linhas.length ? linhas.map((x, i) => `<tr style="--cor:var(--c-${CORES[i % CORES.length]})"><td>${esc(x.nome)}</td><td class="num">${brl(x.compra)}</td><td class="num">${brl(x.dizimo)}</td><td class="num">${brl(x.recebido)}</td><td class="num">${brl(x.lucro)}</td><td class="num"><b>${brl(x.aReceber)}</b></td><td class="num">${x.pedidos.qtd ? `${x.pedidos.qtd} · ${brl(x.pedidos.compra)}` : '—'}</td></tr>`).join('') : '<tr><td colspan="7" class="dica">Ainda sem vendas na campanha.</td></tr>'}</tbody>`;
+    }
+  }
+  const dlgPedido = $('#dlgPedido');
+  function opcoesProdutos() {
+    const grupos = {};
+    for (const p of S.produtos) (grupos[p.grupo || 'Produtos'] = grupos[p.grupo || 'Produtos'] || []).push(p);
+    return Object.keys(grupos).sort((a, b) => (b === 'Livros') - (a === 'Livros')).map((g) => `<optgroup label="${esc(g)}">${grupos[g].map((p) => `<option value="${p.id}">${esc(p.nomeCurto || p.nome)} — ${brl(p.preco)}</option>`).join('')}</optgroup>`).join('');
+  }
+  function linhaItem() {
+    const div = document.createElement('div');
+    div.className = 'ped-item';
+    div.innerHTML = `<select required>${opcoesProdutos()}</select><input type="number" min="1" max="999" value="1" aria-label="Quantidade" /><button type="button" class="btn pequeno" aria-label="Remover">✕</button>`;
+    div.querySelector('button').onclick = () => { if ($$('#pItens .ped-item').length > 1) div.remove(); totalPedido(); };
+    div.querySelector('select').onchange = totalPedido;
+    div.querySelector('input').oninput = totalPedido;
+    $('#pItens').append(div);
+  }
+  const itensPedido = () => $$('#pItens .ped-item').map((d) => ({ produtoId: d.querySelector('select').value, qtd: Number(d.querySelector('input').value) || 1 }));
+  function totalPedido() {
+    let compra = 0; let pub = 0;
+    for (const it of itensPedido()) { const p = S.produtos.find((x) => x.id === it.produtoId); if (p) { compra += p.preco * it.qtd; pub += (p.precoPublico ?? p.preco) * it.qtd; } }
+    $('#pTotal').innerHTML = `🔮 Compra prevista <b>${brl(compra)}</b> · ao público ${brl(pub)}<br><small class="dica">Não conta para a meta até a entrega.</small>`;
+  }
+  function abrirNovoPedido() {
+    if (!S) return;
+    const c = S.colportores.find((x) => x.id === colportorId);
+    if (!c) return;
+    $('#pColportor').textContent = soColportor() ? '' : `Pedido de ${c.nome} (troque o colportor na aba Colportor)`;
+    for (const id of ['#pCliente', '#pTelefone', '#pEndereco', '#pObs']) $(id).value = '';
+    $('#pEntrega').min = S.hoje; $('#pEntrega').value = addDias(S.hoje, 1);
+    $('#pItens').innerHTML = ''; linhaItem(); totalPedido();
+    $('#formPedido').dataset.chave = uuid();
+    $('#pSalvar').disabled = false;
+    dlgPedido.showModal();
+  }
+  $('#pMaisItem').onclick = () => { linhaItem(); totalPedido(); };
+  $('#formPedido').onsubmit = async (e) => {
+    e.preventDefault();
+    $('#pSalvar').disabled = true;
+    try {
+      await post('/api/pedidos', {
+        colportorId, cliente: $('#pCliente').value.trim(), telefone: $('#pTelefone').value.trim(), endereco: $('#pEndereco').value.trim(),
+        entrega: $('#pEntrega').value, itens: itensPedido(), obs: $('#pObs').value.trim(), chave: $('#formPedido').dataset.chave,
+      });
+      dlgPedido.close();
+      toast(`📦 Pedido salvo para ${diaBr($('#pEntrega').value)}. Você recebe lembrete na véspera e no dia.`);
+    } catch (err) { $('#pSalvar').disabled = false; toast(err.message); }
+  };
+  const dlgEntregar = $('#dlgEntregar');
+  let pedidoAtual = null;
+  function atualizarEntrega() {
+    const parc = document.querySelector('input[name=epag]:checked')?.value === PARCELADO;
+    $('#eParcBox').hidden = !parc;
+    if (pedidoAtual) $('#eEntrada').placeholder = `mínimo ${brl(pedidoAtual.compra)}`;
+  }
+  $('#ePagamento').onchange = atualizarEntrega;
+  document.addEventListener('click', async (e) => {
+    const rb = e.target.closest('[data-receber]');
+    if (rb) { abrirRecebimento(rb.dataset.receber); return; }
+    const en = e.target.closest('[data-entregar]');
+    if (en) {
+      pedidoAtual = pedidosVisiveis().find((p) => p.id === en.dataset.entregar);
+      if (!pedidoAtual) return;
+      $('#eResumo').innerHTML = `<b>${esc(pedidoAtual.cliente)}</b> · ${esc(pedidoAtual.descricao)}<br>Compra ${brl(pedidoAtual.compra)} · ao público ${brl(pedidoAtual.publico)}`;
+      $('#ePagamento').innerHTML = opcoesPag('epag');
+      $('#eEntrada').value = ''; $('#eParcelas').value = 1;
+      $('#eSalvar').disabled = false;
+      atualizarEntrega();
+      dlgEntregar.showModal();
+      return;
+    }
+    const cp = e.target.closest('[data-cancelar-ped]');
+    if (cp) {
+      const p = pedidosVisiveis().find((x) => x.id === cp.dataset.cancelarPed);
+      if (!p || !confirm(`Cancelar o pedido de ${p.cliente}?`)) return;
+      try { await post(`/api/pedidos/${p.id}/cancelar`); toast('Pedido cancelado.'); } catch (err) { toast(err.message); }
+      return;
+    }
+    const fx = e.target.closest('[data-fechar]');
+    if (fx) fx.closest('dialog')?.close();
+  });
+  $('#formEntregar').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!pedidoAtual) return;
+    const pagamento = document.querySelector('input[name=epag]:checked')?.value;
+    const parc = pagamento === PARCELADO;
+    if (parc && paraNumero($('#eEntrada').value) + 0.005 < pedidoAtual.compra) { toast(`A entrada precisa cobrir o preço de compra (${brl(pedidoAtual.compra)}).`); return; }
+    $('#eSalvar').disabled = true;
+    try {
+      const r = await post(`/api/pedidos/${pedidoAtual.id}/entregar`, { pagamento, ...(parc ? { entrada: paraNumero($('#eEntrada').value), parcelas: Number($('#eParcelas').value) || 1 } : {}) });
+      dlgEntregar.close();
+      toast(`✅ Pedido de ${r.pedido.cliente} entregue: virou ${r.vendas} venda(s) e já conta para a meta.`);
+    } catch (err) { $('#eSalvar').disabled = false; toast(err.message); }
   };
 
   // ---------- Simulador de WhatsApp ----------
