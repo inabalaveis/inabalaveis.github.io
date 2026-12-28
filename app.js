@@ -926,7 +926,7 @@
         ? `<p id="fParcInfo" class="parc-info ruim">⚠️ A entrada não cobre a compra (${brl(compra)}). O que não está pago vai para Pedidos.</p>`
         : `<p id="fParcInfo" class="parc-info bom">${falta > 0.005 ? `📅 Fica a receber <b>${brl(falta)}</b> em ${np}x de ${brl(falta / np)}` : '✅ A entrada paga tudo'}</p>`);
     }
-    $('#fTotal').innerHTML = p ? `Compra (conta para a meta): <b>${brl(compra)}</b> · dízimo ${brl(dizimoDe(compra))} · ao público ${brl(tabela)}${vf && Math.abs(dif) >= 0.01 ? `<br><span class="acima"${dif < 0 ? ' style="color:var(--c-vermelho)"' : ''}>${dif > 0 ? '＋' : '−'}${brl(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'} da tabela · crédito seu</span>` : ''}` : '';
+    $('#fTotal').innerHTML = p ? `Compra (conta para a meta): <b>${brl(compra)}</b> · ${p.semDizimo ? '🎁 brinde, sem dízimo' : `dízimo ${brl(dizimoDe(compra))}`} · ao público ${brl(tabela)}${vf && Math.abs(dif) >= 0.01 ? `<br><span class="acima"${dif < 0 ? ' style="color:var(--c-vermelho)"' : ''}>${dif > 0 ? '＋' : '−'}${brl(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'} da tabela · crédito seu</span>` : ''}` : '';
   }
   $('#btnNovaVenda').onclick = () => {
     if (!S) return;
