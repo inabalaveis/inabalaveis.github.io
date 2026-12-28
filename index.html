@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=1ab03c1077" />
+  <link rel="stylesheet" href="style.css?v=fa7ae704cb" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* iPhones mais antigos (iOS < 15.4): recursos que o app usa */
     (function () {
@@ -90,26 +90,20 @@
   <main>
     <!-- Painel (dashboard) -->
     <section id="aba-painel" class="aba">
-      <div class="hero">
-        <div class="hero-topo"><span>Vendido hoje · valor ao público</span><span class="hero-hora" id="pHora"></span></div>
-        <div class="hero-valor" id="pHeroValor">R$ 0,00</div>
-        <div class="hero-sub" id="pHeroSub">—</div>
-        <div class="hero-chips" id="pHeroChips"></div>
+      <div class="painel-split">
+        <div class="hero">
+          <div class="hero-topo"><span>☀️ Hoje · vendido ao público</span><span class="hero-hora" id="pHora"></span></div>
+          <div class="hero-valor" id="pHeroValor">R$ 0,00</div>
+          <div class="hero-sub" id="pHeroSub">—</div>
+          <div class="hero-chips" id="pHeroChips"></div>
+        </div>
+        <div class="cartao" id="pAlvo"></div>
       </div>
 
       <div class="grade-painel">
         <div class="cartao anel-card">
-          <div class="anel" id="pAnelMeta"></div>
-          <div class="anel-txt"><span class="rotulo">Meta da equipe</span><b id="pMetaPct">—</b><small id="pMetaSub"></small></div>
-        </div>
-        <div class="cartao anel-card">
           <div class="anel" id="pAnelFech"></div>
           <div class="anel-txt"><span class="rotulo">Relataram hoje</span><b id="pFechTxt">—</b><small id="pFechSub"></small></div>
-        </div>
-
-        <div class="cartao largo">
-          <div class="cartao-topo"><h2>Vendas por hora</h2><span class="dica">hoje · valor ao público</span></div>
-          <div class="grafico-barras" id="pHoras"></div>
         </div>
 
         <div class="cartao">
@@ -120,11 +114,6 @@
         <div class="cartao">
           <div class="cartao-topo"><h2><span class="ponto-vivo"></span> Ao vivo</h2><span class="dica" id="pFeedQtd"></span></div>
           <ul id="pFeed" class="feed"></ul>
-        </div>
-
-        <div class="cartao">
-          <div class="cartao-topo"><h2>Segmentos hoje</h2><span class="dica">valor ao público</span></div>
-          <div id="pSegmentos" class="barras-h"></div>
         </div>
 
         <div class="cartao">
@@ -143,6 +132,10 @@
         <button id="btnNovaVenda" class="btn primario">＋ Nova venda</button>
       </div>
       <div id="kpisColportor" class="kpis"></div>
+      <div class="cartao" id="cardMinhasAssist" hidden>
+        <div class="cartao-topo"><h2>🤝 Minhas assistências</h2><span class="dica">o líder vai com você</span></div>
+        <div id="minhasAssist"></div>
+      </div>
       <div class="cartao" id="cardMeta">
         <div class="cartao-topo"><h2>Minha meta</h2><button class="link" id="btnEditarMeta" type="button">editar</button></div>
         <div id="metaResumo"></div>
@@ -188,32 +181,42 @@
         </label>
       </div>
       <div class="cartao" id="cardDia">
-        <div class="cartao-topo"><h2>📋 Relatório do dia</h2><span id="diaStatus" class="chip"></span></div>
-        <form id="formDia" class="form-linha">
-          <label class="campo-meta">Dia<select name="dia" id="diaSel"></select></label>
-          <label class="campo-meta">Horas trabalhadas<input name="horas" inputmode="decimal" placeholder="ex.: 8" required /></label>
-          <label class="campo-meta">Ofertas feitas<input name="ofertas" inputmode="numeric" placeholder="ex.: 25" required /></label>
-          <button class="btn primario">Salvar</button>
-        </form>
-        <p class="dica">Ofertas = quantas vezes você apresentou os livros no dia, vendendo ou não. A forma de pagamento de cada venda fica registrada na própria venda.</p>
-        <h3 class="sub">Minha semana</h3>
-        <div id="kpisMeuDesempenho" class="kpis kpis-pequenos"></div>
-        <div class="tabela-wrap"><table id="tabMinhaSemana"></table></div>
-      </div>
-      <div class="cartao" id="cardDesempenho">
-        <div class="cartao-topo"><h2>📈 Desempenho da equipe</h2>
-          <div class="segmentado" id="segDesempenho">
+        <div class="vida-topo">
+          <div class="av-g" id="vidaAv"></div>
+          <div style="flex:1;min-width:180px"><h2 id="vidaNome">—</h2><small id="vidaSub"></small></div>
+          <div class="segmentado colorido" id="segVida">
             <button data-p="hoje">Hoje</button>
             <button data-p="semana" class="ativo">Semana</button>
             <button data-p="campanha">Campanha</button>
           </div>
         </div>
-        <div id="kpisDesempenho" class="kpis kpis-pequenos"></div>
-        <div id="pagamentosDesempenho" class="pagamentos"></div>
-        <h3 class="sub">Por colportor <span class="dica">· em vermelho, abaixo da média da equipe</span></h3>
-        <div class="tabela-wrap"><table id="tabDesempenho"></table></div>
-        <h3 class="sub">Equipe dia a dia (semana)</h3>
-        <div class="tabela-wrap"><table id="tabSemanaEquipe"></table></div>
+        <div id="vidaTiles" class="tiles"></div>
+        <div class="secao-titulo">📊 Dia a dia da semana <span class="dica" style="font-weight:600">· vendido (compra)</span></div>
+        <div class="barras-dia" id="vidaBarras"></div>
+        <details class="lancar-manual" id="detManual">
+          <summary class="dica">✍️ Lançar horas e ofertas manualmente <span id="diaStatus" class="chip"></span></summary>
+          <p class="dica">O normal é relatar pelo WhatsApp: mande ao bot <b>8h 25 ofertas</b>. Use aqui só para corrigir um dia.</p>
+          <form id="formDia" class="form-linha">
+            <label class="campo-meta">Dia<select name="dia" id="diaSel"></select></label>
+            <label class="campo-meta">Horas trabalhadas<input name="horas" inputmode="decimal" placeholder="ex.: 8" required /></label>
+            <label class="campo-meta">Ofertas feitas<input name="ofertas" inputmode="numeric" placeholder="ex.: 25" required /></label>
+            <button class="btn primario">Salvar</button>
+          </form>
+        </details>
+      </div>
+      <div class="cartao" id="cardDesempenho">
+        <div class="cartao-topo"><h2>👥 Equipe — médias</h2>
+          <div class="segmentado colorido" id="segDesempenho">
+            <button data-p="hoje">Hoje</button>
+            <button data-p="semana" class="ativo">Semana</button>
+            <button data-p="campanha">Campanha</button>
+          </div>
+        </div>
+        <div id="kpisDesempenho" class="tiles"></div>
+        <div class="secao-titulo">🧑‍🤝‍🧑 A vida de cada colportor <span class="dica" style="font-weight:600">· toque no nome para ver o detalhe · <span class="val-ruim">vermelho</span> = abaixo da média da equipe</span></div>
+        <div class="tabela-wrap"><table id="tabDesempenho" class="tab-cores"></table></div>
+        <div class="secao-titulo">📅 Equipe dia a dia (semana)</div>
+        <div class="barras-dia" id="barrasSemanaEquipe"></div>
       </div>
     </section>
 
@@ -221,7 +224,8 @@
     <section id="aba-gestao" class="aba">
       <div id="kpisGestao" class="kpis"></div>
       <div class="cartao" id="cardMensagem" hidden>
-        <div class="cartao-topo"><h2>📣 Mensagem para a equipe</h2><span class="dica">cada um recebe com o próprio nome</span></div>
+        <div class="cartao-topo"><h2>📣 Mensagem personalizada para a equipe</h2><span class="chip ok">cada um recebe com o próprio nome</span></div>
+        <p class="dica" style="margin-top:0">Escreva uma vez: cada colportor recebe no WhatsApp com o nome dele. Também dá para mandar pelo próprio WhatsApp: envie ao bot <b>equipe: Bom dia, {nome}! …</b></p>
         <div class="msg-form">
           <label>Para quem
             <select id="msgDestino"><option value="todos">Todos os colportores</option></select>
@@ -242,18 +246,19 @@
       </div>
       <div class="cartao">
         <div class="cartao-topo">
-          <h2>Relatos de hoje</h2>
+          <h2 id="tituloRelatos">📋 Relatos do dia</h2>
           <div class="acoes">
             <span id="resumoFech" class="dica"></span>
             <button id="btnLembrete" class="btn">Enviar lembrete agora</button>
           </div>
         </div>
-        <div class="tabela-wrap"><table id="tabFech"></table></div>
+        <div class="dias-chips" id="diasRelatos" style="margin-bottom:12px"></div>
+        <div class="tabela-wrap"><table id="tabFech" class="tab-cores"></table></div>
         <p class="dica">Não há fechamento. Às 21h cada colportor recebe um lembrete: quem ainda não relatou vendas é chamado a relatar; quem já relatou recebe o resumo do dia para conferir se faltou alguma venda.</p>
       </div>
       <div class="cartao">
-        <div class="cartao-topo"><h2>Vendas de hoje</h2><span id="qtdVendasHoje" class="dica"></span></div>
-        <div class="tabela-wrap"><table id="tabVendas"></table></div>
+        <div class="cartao-topo"><h2>🧾 Vendas de hoje</h2><span id="qtdVendasHoje" class="dica"></span></div>
+        <div class="tabela-wrap"><table id="tabVendas" class="tab-cores"></table></div>
       </div>
     </section>
 
@@ -312,16 +317,10 @@
         <div id="mapaLegenda" class="mapa-legenda"></div>
       </div>
 
-      <div class="cartao" id="cardLideresHoje">
-        <div class="cartao-topo"><h2>📊 Líderes hoje</h2><button class="link" data-ir="lideres">evolução completa</button></div>
-        <p class="dica">Vendas do grupo de cada líder (valor ao público) e a evolução dos últimos 14 dias.</p>
-        <ul id="lideresHoje" class="lideres-hoje"></ul>
-      </div>
-
       <div class="cartao" id="cardLocais">
         <div class="cartao-topo"><h2>📍 Onde a equipe está</h2><span id="qtdLocais" class="dica"></span></div>
         <select id="irPara" aria-label="Geografia da campanha: escolha uma cidade ou bairro para ver no mapa"></select>
-        <ul id="resumoLocais" class="resumo-locais"></ul>
+        <div id="resumoLocais" style="margin-top:10px"></div>
 
         <details id="gerirLocais" class="gerir-locais" hidden>
           <summary>⚙️ Sinalizar colportores e editar locais <span class="dica">(Diretor)</span></summary>
@@ -390,7 +389,11 @@
       </div>
       <div class="cartao">
         <div class="cartao-topo"><h2>🗓️ Assistências da semana</h2><button class="link" data-ir="mapa">abrir escala no mapa</button></div>
-        <div class="tabela-wrap"><table id="lAssist"></table></div>
+        <div class="tabela-wrap"><table id="lAssist" class="tab-cores"></table></div>
+      </div>
+      <div class="cartao">
+        <div class="cartao-topo"><h2>📜 Histórico de assistências</h2><span class="dica">cada visita feita e quanto o colportor vendeu naquele dia</span></div>
+        <div id="lHistorico"></div>
       </div>
     </section>
 
@@ -418,7 +421,8 @@
             <p class="dica">Escolha o seu perfil:</p>
             <div class="perfis">
               <button type="button" class="perfil" data-perfil="colportor"><span class="ico">📚</span><b>Colportor</b><small>Relata as vendas pelo WhatsApp ao longo do dia.</small></button>
-              <button type="button" class="perfil" data-perfil="lider"><span class="ico">💼</span><b>Líder/Caixa</b><small>Acompanha a equipe, o caixa e as vendas no aplicativo.</small></button>
+              <button type="button" class="perfil" data-perfil="lider"><span class="ico">🧭</span><b>Líder</b><small>Acompanha o seu grupo e faz as assistências.</small></button>
+              <button type="button" class="perfil" data-perfil="caixa"><span class="ico">💼</span><b>Caixa</b><small>Acompanha o caixa e as vendas no aplicativo.</small></button>
               <button type="button" class="perfil" data-perfil="diretor"><span class="ico">⭐</span><b>Diretor</b><small>Aprova os cadastros e recebe o resumo do dia no WhatsApp.</small></button>
             </div>
           </div>
@@ -539,6 +543,8 @@
         <legend>Pagamento</legend>
         <div id="fPagamento" class="opcoes-pag"></div>
       </fieldset>
+      <label>Valor final que o cliente pagou <small class="dica">(opcional · ex.: no crédito com a taxa do cartão)</small>
+        <input id="fValorFinal" inputmode="decimal" autocomplete="off" placeholder="" /></label>
       <p id="fTotal" class="total"></p>
       <div class="dlg-acoes">
         <button type="button" id="btnCancelar" class="btn">Cancelar</button>
@@ -626,7 +632,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=f19ace341d"></script>
-  <script src="painel.js?v=a3166408d8"></script>
+  <script src="app.js?v=ae211423ed"></script>
+  <script src="painel.js?v=0f92dcaeb0"></script>
 </body>
 </html>

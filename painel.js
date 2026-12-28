@@ -126,14 +126,7 @@
       delta != null ? `<span class="${delta >= 0 ? 'sobe' : 'desce'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(delta * 100))}% vs ontem</span>` : '',
     ].join('');
 
-    // meta da equipe (preço colportor) e relatos do dia
-    const m = S.meta;
-    anel($('#pAnelMeta'), m.pct, 'meta');
-    $('#pMetaPct').textContent = m.metaValor ? `${(m.pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—';
-    $('#pMetaSub').textContent = m.metaValor
-      ? `${brl0(m.realizado)} de ${brl0(m.metaValor)} · projeção ${Math.round(m.projecaoPct * 100)}%`
-        + (m.origemMeta === 'fixa' && m.somaMetas ? ` · ${Math.round(m.pctSoma * 100)}% da soma dos colportores (${brl0(m.somaMetas)})` : '')
-      : 'defina as metas em Minha meta';
+    renderAlvo(S.meta);
     // quem já relatou vendas hoje (não existe fechamento; lembrete às 21h)
     const total = S.colportores.length;
     const relataram = S.colportores.filter((c) => c.hoje.vendas > 0).length;
@@ -141,12 +134,6 @@
     $('#pFechTxt').textContent = `${relataram}/${total}`;
     $('#pFechSub').textContent = total ? `${total - relataram} sem vendas ainda · lembrete às 21h` : 'sem colportores';
 
-    // vendas por hora
-    barras($('#pHoras'), P.porHora, {
-      rotulo: (it) => `${it.h}h`, valor: (it) => it.valorPublico,
-      destaque: (it) => it.h === P.horaAtual,
-      dica: (it) => `<b>${it.h}h–${it.h + 1}h</b><br>${brl(it.valorPublico)} ao público<br><small>${brl(it.valor)} colportor · ${it.vendas} venda(s)</small>`,
-    });
 
     // pódio do dia
     const top = S.rankingHoje.filter((r) => r.valorPublico > 0).slice(0, 3);
@@ -169,14 +156,6 @@
         <span class="feed-val">${brl(v.valorPublico)}</span>
       </li>`).join('') : '<li class="vazio">As vendas aparecem aqui no momento em que são registradas.</li>';
 
-    // segmentos
-    const segs = P.segmentos;
-    const maxSeg = Math.max(1, ...segs.map((s) => s.valorPublico));
-    $('#pSegmentos').innerHTML = segs.length ? segs.map((s) => `
-      <div class="bh">
-        <div class="bh-topo"><span>${esc(s.segmento)} <small>· ${s.colportores}</small></span><b>${brl0(s.valorPublico)}</b></div>
-        <div class="bh-trilho"><div class="bh-barra" style="width:${(s.valorPublico / maxSeg) * 100}%"></div></div>
-      </div>`).join('') : '<p class="vazio">Os segmentos aparecem quando houver colportores cadastrados.</p>';
 
     // últimos 7 dias
     barras($('#p7dias'), P.ultimos7, {
@@ -185,6 +164,36 @@
       destaque: (it) => it.dia === S.hoje,
       dica: (it) => `<b>${new Date(it.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}</b><br>${brl(it.valorPublico)} ao público<br><small>${brl(it.valor)} colportor · ${it.vendas} venda(s)</small>`,
     });
+  }
+
+  // ---------- Nosso alvo: meta da equipe (valor de compra), dias, média por colportor e como estamos ----------
+  const dataBr = (d) => (d ? d.split('-').reverse().join('/') : '');
+  const pctTxt = (v) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+  const tile = (cor, ico, rot, val, sub = '') => `<div class="tile" data-cor="${cor}"><div class="t-rot">${ico} ${esc(rot)}</div><div class="t-val">${val}</div>${sub ? `<div class="t-sub">${sub}</div>` : ''}</div>`;
+  function renderAlvo(m) {
+    const el = $('#pAlvo');
+    if (!m || !m.metaValor) { el.innerHTML = '<p class="vazio">A meta da equipe aparece aqui quando estiver definida.</p>'; return; }
+    const dif = m.pct - m.esperadoPct; // + adiantados, − atrasados
+    const st = Math.abs(dif) < 0.005 ? ['neutro', '⏺ No ritmo certo']
+      : dif > 0 ? ['bom', `▲ Adiantados ${pctTxt(dif)}`] : ['ruim', `▼ Atrasados ${pctTxt(-dif)}`];
+    const falta = Math.max(0, m.metaValor - m.realizado);
+    el.innerHTML = `
+      <div class="alvo-topo">
+        <div><h2>🎯 Nosso alvo</h2><small>Meta da equipe pelo valor de compra · ${dataBr(m.inicio)} a ${dataBr(m.fim)}</small></div>
+        <span class="status-pill ${st[0]}">${st[1]}</span>
+      </div>
+      <div class="alvo-grande" style="margin-top:10px">${brl0(m.realizado)} <small>de ${brl0(m.metaValor)}</small></div>
+      <div class="progresso" role="img" aria-label="Realizado ${pctTxt(m.pct)}; esperado hoje ${pctTxt(m.esperadoPct)}">
+        <div class="feito${dif < 0 ? ' atras' : ''}" style="width:${Math.min(100, m.pct * 100)}%"></div>
+        <div class="marca" style="left:${Math.min(100, m.esperadoPct * 100)}%"><span>esperado hoje ${pctTxt(m.esperadoPct)}</span></div>
+        <span class="pct-dentro">${pctTxt(m.pct)}</span>
+      </div>
+      <div class="tiles" style="margin-top:14px">
+        ${tile('azul', '📅', 'Dias de campanha', `${m.diasDecorridos} <small style="font-size:13px;color:var(--muted)">de ${m.diasTotais}</small>`, `faltam <b>${m.diasRestantes}</b> dias de trabalho (sem sábados)`)}
+        ${tile('roxo', '👥', 'Média por colportor', brl0(m.mediaPorColportor), `meta por colportor <b>${brl0(m.metaPorColportor)}</b> · ${m.colportores} colportores`)}
+        ${tile('teal', '⚡', 'Ritmo da equipe', `${brl0(m.ritmoDiario)}<small style="font-size:13px;color:var(--muted)">/dia</small>`, `projeção <b>${brl0(m.projecao)}</b> (${pctTxt(m.projecaoPct)})`)}
+        ${tile(falta ? 'laranja' : 'verde', falta ? '📌' : '🏁', falta ? 'Para bater a meta' : 'Meta batida!', falta ? `${brl0(m.necessarioPorDia)}<small style="font-size:13px;color:var(--muted)">/dia</small>` : '🎉', falta ? `faltam <b>${brl0(falta)}</b> · <b>${brl0(m.necessarioPorColportorDia)}</b> por colportor/dia` : '')}
+      </div>`;
   }
 
   let ultimo = null;

@@ -61,7 +61,7 @@
   }
 
   // "Mário (Diretor)" — quem lançou a venda na conta do colportor
-  const lancadoPor = (p) => `${String(p.nome || '').split(' ')[0]} (${p.perfil === 'diretor' ? 'Diretor' : 'Líder/Caixa'})`;
+  const lancadoPor = (p) => `${String(p.nome || '').split(' ')[0]} (${PERFIS[p.perfil] || 'Líder'})`;
 
   async function desfazer(id) {
     try {
@@ -130,7 +130,6 @@
     renderMeta();
     renderEscala();
     renderLocais();
-    renderLideresHoje();
     renderLideres();
     renderAvaliacoes();
     renderEquipe();
@@ -146,13 +145,20 @@
     if (eu?.diretor) carregarCadastros();
   }
 
+  // Indicadores coloridos: cada um com a sua cor (jogo de cores) e um ícone opcional.
+  const CORES = ['azul', 'verde', 'roxo', 'laranja', 'rosa', 'teal', 'indigo'];
   function kpis(el, itens) {
     const antes = Object.fromEntries([...el.querySelectorAll('.kpi')].map((k) => [k.dataset.k, k.querySelector('.valor').textContent]));
-    el.innerHTML = itens.map(([rot, val, extra]) => `
-      <div class="kpi${antes[rot] !== undefined && antes[rot] !== String(val) ? ' pisca' : ''}" data-k="${esc(rot)}">
-        <div class="rotulo">${esc(rot)}</div><div class="valor">${esc(val)}</div>${extra ? `<div class="extra">${esc(extra)}</div>` : ''}
+    el.innerHTML = itens.map(([rot, val, extra, o = {}], i) => `
+      <div class="kpi${antes[rot] !== undefined && antes[rot] !== String(val) ? ' pisca' : ''}" data-k="${esc(rot)}" data-cor="${o.cor || CORES[i % CORES.length]}">
+        ${o.ico ? `<span class="ico-kpi">${o.ico}</span>` : ''}<div class="rotulo">${esc(rot)}</div><div class="valor">${esc(val)}</div>${extra ? `<div class="extra">${esc(extra)}</div>` : ''}
       </div>`).join('');
   }
+  // bloco colorido (tile): [cor, ícone, rótulo, valor, subtítulo em HTML]
+  const tile = (cor, ico, rot, val, sub = '') => `<div class="tile" data-cor="${cor}"><div class="t-rot">${ico} ${esc(rot)}</div><div class="t-val">${val}</div>${sub ? `<div class="t-sub">${sub}</div>` : ''}</div>`;
+  // venda com valor final diferente da tabela (ex.: crédito com a taxa do cartão)
+  const difTabela = (v) => (!v.credito ? '' : ` <span class="acima"${v.credito < 0 ? ' style="color:var(--c-vermelho)"' : ''} title="Cliente pagou ${brl(v.valorFinal)}">${v.credito > 0 ? '＋' : '−'}${brl(Math.abs(v.credito))} ${v.credito > 0 ? 'acima' : 'abaixo'} da tabela</span>`);
+  const iniciaisDe = (n) => String(n || '').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
 
   // Não existe fechamento: o que importa é se o colportor já relatou vendas hoje (lembrete às 21h).
   const lembreteDe = (c) => c.lembreteEm ?? c.fechamento?.lembreteEm ?? null;
@@ -186,9 +192,35 @@
     f.ofertas.value = tem ? r.ofertas : '';
     diaColp = `${c.id}:${dia}`;
   }
+  let periodoVida = 'semana';
+  const ROT_P = { hoje: 'hoje', semana: 'na semana', campanha: 'na campanha' };
+  // compara com a média da equipe: ▲ verde / ▼ vermelho
+  const compara = (v, ref, fmt) => (ref == null || v == null ? '' : `<span class="${v >= ref ? 'val-bom' : 'val-ruim'}">${v >= ref ? '▲' : '▼'}</span> equipe <b>${fmt(ref)}</b>`);
+  function barrasDias(el, dias, campo = 'valor') {
+    const max = Math.max(1, ...dias.map((x) => x[campo] || 0));
+    el.innerHTML = dias.map((x) => {
+      const v = x[campo] || 0;
+      return `<div class="bd${v ? '' : ' zero'}${x.dia === S.hoje ? ' hoje' : ''}" title="${rotDia(x.dia)}: ${brl(v)} · ${x.vendas} venda(s) · ${x.ofertas} ofertas"><em>${v ? brl0(v).replace('R$', '').trim() : ''}</em><i style="height:${Math.max(2, (v / max) * 100)}%"></i><small>${rotDia(x.dia)}</small></div>`;
+    }).join('');
+  }
   function renderMeuDia(c) {
     const d = c.desempenho;
     if (!d) { $('#cardDia').hidden = true; return; }
+    $('#vidaAv').textContent = iniciaisDe(c.nome);
+    $('#vidaNome').textContent = c.nome;
+    $('#vidaSub').textContent = [c.segmento, c.regiao].filter(Boolean).join(' · ');
+    const p = d[periodoVida]; const me = mediasDaEquipe(); const m = me?.[periodoVida] || me?.semana;
+    const rot = ROT_P[periodoVida];
+    $('#vidaTiles').innerHTML = [
+      tile('verde', '💰', `Vendido ${rot}`, brl(p.valor), `${p.vendas} venda(s) · público <b>${brl(p.valorPublico)}</b>`),
+      tile('azul', '📈', 'Média por dia', brl(p.valorPorDia), compara(p.valorPorDia, m?.valorPorDia, brl) || `${p.diasTrabalhados} dia(s) trabalhado(s)`),
+      tile('teal', '🗣️', 'Ofertas por dia', n1(p.ofertasPorDia), compara(p.ofertasPorDia, m?.ofertasPorDia, n1) || `${p.ofertas} ofertas ${rot}`),
+      tile('roxo', '⏱️', 'Horas', `${n1(p.horas)} h`, `${n1(p.ofertasPorHora)} ofertas por hora`),
+      tile('laranja', '🎯', 'Conversão', pct1(p.conversao), compara(p.conversao, m?.conversao, pct1) || 'vendas ÷ ofertas'),
+      tile('rosa', '🧾', 'Ticket médio', brl(p.ticketMedio), compara(p.vendas ? p.ticketMedio : null, m?.ticketMedio, brl) || 'por venda, ao público'),
+    ].join('');
+    barrasDias($('#vidaBarras'), d.semanaDias);
+    // lançamento manual (o normal é pelo WhatsApp)
     const f = $('#formDia');
     const dias = [...d.semanaDias].reverse().map((x) => x.dia);
     const atual = f.dia.value && dias.includes(f.dia.value) ? f.dia.value : S.hoje;
@@ -199,18 +231,14 @@
     if (diaColp !== `${c.id}:${atual}` || !digitando) preencherDia(c, atual);
     const st = $('#diaStatus');
     st.className = `chip ${d.relatoHoje ? 'ok' : 'warn'}`;
-    st.textContent = d.relatoHoje ? `Hoje: ${n1(d.relatoHoje.horas)} h · ${d.relatoHoje.ofertas} ofertas` : 'Falta relatar hoje';
-    const s = d.semana; const m = mediasDaEquipe()?.semana;
-    kpis($('#kpisMeuDesempenho'), [
-      ['Ofertas na semana', String(s.ofertas), `hoje ${d.hoje.ofertas} · ${n1(s.ofertasPorDia)} por dia${m ? ` (equipe ${n1(m.ofertasPorDia)})` : ''}`],
-      ['Horas na semana', `${n1(s.horas)} h`, `${s.diasTrabalhados} dia(s) trabalhado(s) · ${n1(s.ofertasPorHora)} ofertas/h`],
-      ['Vendas na semana', String(s.vendas), `${brl(s.valorPublico)} ao público`],
-      ['Conversão', pct1(s.conversao), `vendas ÷ ofertas${m ? ` · equipe ${pct1(m.conversao)}` : ''}`],
-      ['Ticket médio', brl(s.ticketMedio), `por venda, ao público${m ? ` · equipe ${brl(m.ticketMedio)}` : ''}`],
-    ]);
-    $('#tabMinhaSemana').innerHTML = `<thead><tr><th>Dia</th><th>Horas</th><th>Ofertas</th><th>Vendas</th><th>Conversão</th><th>Público</th></tr></thead>
-      <tbody>${d.semanaDias.map((x) => `<tr${x.dia === S.hoje ? ' class="destaque"' : ''}><td>${rotDia(x.dia)}${x.relatou ? '' : ' <span class="dica">· sem relatório</span>'}</td><td class="num">${n1(x.horas)}</td><td class="num">${x.ofertas}</td><td class="num">${x.vendas}</td><td class="num">${pct1(x.conversao)}</td><td class="num">${brl(x.valorPublico)}</td></tr>`).join('')}</tbody>`;
+    st.textContent = d.relatoHoje ? `hoje: ${n1(d.relatoHoje.horas)} h · ${d.relatoHoje.ofertas} ofertas` : 'hoje sem horas/ofertas';
   }
+  $('#segVida').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    periodoVida = b.dataset.p;
+    $$('#segVida button').forEach((x) => x.classList.toggle('ativo', x === b));
+    const c = S?.colportores.find((x) => x.id === colportorId); if (c) renderMeuDia(c);
+  };
   $('#formDia').dia.onchange = () => { const c = S?.colportores.find((x) => x.id === colportorId); if (c) preencherDia(c, $('#formDia').dia.value); };
   $('#formDia').onsubmit = async (e) => {
     e.preventDefault();
@@ -227,8 +255,8 @@
 
   function renderRelatorio() {
     const sel = $('#selColpRel');
-    const opts = S.colportores.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
-    if (sel.innerHTML !== opts) sel.innerHTML = opts;
+    const opts = [...S.colportores].sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    if (sel.dataset.k !== opts) { sel.innerHTML = opts; sel.dataset.k = opts; }
     $('#barraRel').hidden = soColportor() || !S.colportores.length;
     sel.value = colportorId;
     const c = S.colportores.find((x) => x.id === colportorId);
@@ -249,44 +277,64 @@
     $('#cardDesempenho').hidden = !D;
     if (!D) return;
     const e = D.equipe[periodoDsp];
-    const rot = { hoje: 'hoje', semana: 'na semana', campanha: 'na campanha' }[periodoDsp];
-    kpis($('#kpisDesempenho'), [
-      ['Ofertas da equipe', String(e.ofertas), `${rot} · ${n1(e.ofertasPorColportor)} por colportor`],
-      ['Ofertas por dia trabalhado', n1(e.ofertasPorDia), `${e.diasTrabalhados} dia(s) trabalhado(s) somando todos`],
-      ['Horas trabalhadas', `${n1(e.horas)} h`, `${n1(e.ofertasPorHora)} ofertas por hora`],
-      ['Vendas', String(e.vendas), `${brl(e.valorPublico)} ao público · colportor ${brl(e.valor)}`],
-      ['Conversão', pct1(e.conversao), 'vendas ÷ ofertas'],
-      ['Ticket médio', brl(e.ticketMedio), 'por venda, ao público'],
-    ]);
-    const pg = Object.entries(e.pagamentos).sort((a, b) => b[1].valorPublico - a[1].valorPublico);
-    $('#pagamentosDesempenho').innerHTML = pg.length
-      ? `<span class="dica">Formas de pagamento ${rot}:</span> ${pg.map(([k, v]) => `<span class="chip">${esc(k)}: ${v.vendas} · ${brl(v.valorPublico)} (${pct(e.valorPublico ? v.valorPublico / e.valorPublico : 0)})</span>`).join(' ')}`
-      : `<span class="dica">Nenhuma venda ${rot}.</span>`;
-    const baixo = (v, ref) => (v != null && ref != null && v < ref ? ' class="num baixo"' : ' class="num"');
+    const rot = ROT_P[periodoDsp];
+    const nC = S.colportores.length || 1;
+    $('#kpisDesempenho').innerHTML = [
+      tile('verde', '💰', `Vendido ${rot}`, brl(e.valor), `valor de compra · público <b>${brl(e.valorPublico)}</b> · ${e.vendas} vendas`),
+      tile('roxo', '👤', 'Média por colportor', brl(e.valor / nC), `${n1(e.vendas / nC)} vendas · ${n1(e.ofertasPorColportor)} ofertas por colportor`),
+      tile('azul', '📈', 'Média por dia trabalhado', brl(e.valorPorDia), `${e.diasTrabalhados} dia(s) trabalhado(s) somando todos`),
+      tile('teal', '🗣️', 'Ofertas por dia', n1(e.ofertasPorDia), `${e.ofertas} ofertas · ${n1(e.ofertasPorHora)} por hora`),
+      tile('laranja', '🎯', 'Conversão', pct1(e.conversao), 'vendas ÷ ofertas'),
+      tile('rosa', '🧾', 'Ticket médio', brl(e.ticketMedio), 'por venda, ao público'),
+    ].join('');
+    const cls = (v, ref) => (v == null || ref == null ? '' : v >= ref ? 'val-bom' : 'val-ruim');
     const linhas = S.colportores.map((c) => ({ c, p: c.desempenho?.[periodoDsp] })).filter((x) => x.p)
-      .sort((a, b) => b.p.ofertas - a.p.ofertas || b.p.vendas - a.p.vendas);
-    $('#tabDesempenho').innerHTML = linhas.length ? `<thead><tr><th>Colportor</th><th>Dias</th><th>Horas</th><th>Ofertas</th><th>Ofertas/dia</th><th>Vendas</th><th>Conversão</th><th>Ticket médio</th><th>Público</th></tr></thead>
-      <tbody>${linhas.map(({ c, p }) => `<tr><td>${esc(c.nome)}${periodoDsp === 'hoje' && !c.desempenho.relatoHoje ? ' <span class="chip bad">sem relatório</span>' : ''}</td>
-        <td class="num">${p.diasTrabalhados}</td><td class="num">${n1(p.horas)}</td><td class="num">${p.ofertas}</td>
-        <td${baixo(p.ofertasPorDia, e.ofertasPorDia)}>${n1(p.ofertasPorDia)}</td><td class="num">${p.vendas}</td>
-        <td${baixo(p.conversao, e.conversao)}>${pct1(p.conversao)}</td><td${baixo(p.vendas ? p.ticketMedio : null, e.ticketMedio)}>${brl(p.ticketMedio)}</td>
-        <td class="num">${brl(p.valorPublico)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td><b>Equipe</b></td><td class="num">${e.diasTrabalhados}</td><td class="num">${n1(e.horas)}</td><td class="num">${e.ofertas}</td><td class="num">${n1(e.ofertasPorDia)}</td><td class="num">${e.vendas}</td><td class="num">${pct1(e.conversao)}</td><td class="num">${brl(e.ticketMedio)}</td><td class="num">${brl(e.valorPublico)}</td></tr></tfoot>`
+      .sort((a, b) => b.p.valor - a.p.valor || b.p.ofertas - a.p.ofertas);
+    const maxV = Math.max(1, ...linhas.map((x) => x.p.valor));
+    $('#tabDesempenho').innerHTML = linhas.length ? `<thead><tr><th>Colportor</th><th class="num">Vendido (compra)</th><th class="num">Por dia</th><th class="num">Ofertas/dia</th><th class="num">Conversão</th><th class="num">Ticket</th><th class="num">Dias · horas</th></tr></thead>
+      <tbody>${linhas.map(({ c, p }, i) => `<tr data-cor="${CORES[i % CORES.length]}">
+        <td><button class="link nome-c" data-ver-colp="${c.id}" style="color:var(--text)"><span class="av">${esc(iniciaisDe(c.nome))}</span><span>${esc(c.nome)}${periodoDsp === 'hoje' && !c.desempenho.relatoHoje ? ' <span class="chip bad">sem relato</span>' : ''}<br><span class="dica">${esc(c.segmento || '')}</span></span></button></td>
+        <td class="num"><b>${brl(p.valor)}</b><div class="mini-barra"><i style="width:${(p.valor / maxV) * 100}%"></i></div></td>
+        <td class="num ${cls(p.valorPorDia, e.valorPorDia)}">${brl(p.valorPorDia)}</td>
+        <td class="num ${cls(p.ofertasPorDia, e.ofertasPorDia)}">${n1(p.ofertasPorDia)}</td>
+        <td class="num ${cls(p.conversao, e.conversao)}">${pct1(p.conversao)}</td>
+        <td class="num ${cls(p.vendas ? p.ticketMedio : null, e.ticketMedio)}">${brl(p.ticketMedio)}</td>
+        <td class="num">${p.diasTrabalhados} · ${n1(p.horas)} h</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Média da equipe</td><td class="num">${brl(e.valor / nC)}</td><td class="num">${brl(e.valorPorDia)}</td><td class="num">${n1(e.ofertasPorDia)}</td><td class="num">${pct1(e.conversao)}</td><td class="num">${brl(e.ticketMedio)}</td><td class="num">${n1(e.diasTrabalhados / nC)} · ${n1(e.horas / nC)} h</td></tr></tfoot>`
       : '<tbody><tr><td class="vazio">Nenhum colportor ainda.</td></tr></tbody>';
-    $('#tabSemanaEquipe').innerHTML = `<thead><tr><th>Dia</th><th>Horas</th><th>Ofertas</th><th>Vendas</th><th>Conversão</th><th>Público</th></tr></thead>
-      <tbody>${D.semanaDias.map((x) => `<tr${x.dia === S.hoje ? ' class="destaque"' : ''}><td>${rotDia(x.dia)}</td><td class="num">${n1(x.horas)}</td><td class="num">${x.ofertas}</td><td class="num">${x.vendas}</td><td class="num">${pct1(x.conversao)}</td><td class="num">${brl(x.valorPublico)}</td></tr>`).join('')}</tbody>`;
+    barrasDias($('#barrasSemanaEquipe'), D.semanaDias);
+  }
+  $('#tabDesempenho').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-ver-colp]'); if (!b) return;
+    colportorId = b.dataset.verColp; store.set('colportor', colportorId); render();
+    $('#cardDia').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  function renderMinhasAssist(c) {
+    const lista = S.minhasAssistencias || (S.escala || []).filter((v) => v.colportorId === c?.id && v.dia >= new Date(Date.parse(S.hoje + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10))
+      .sort((a, b) => a.dia.localeCompare(b.dia)).map((v) => ({ ...v, lider: S.gestores?.find((g) => g.id === v.liderId)?.nome || 'Líder' }));
+    $('#cardMinhasAssist').hidden = !c || !lista.length;
+    if (!lista.length) return;
+    $('#minhasAssist').innerHTML = lista.map((v, i) => {
+      const feita = v.status === 'realizada'; const futura = v.dia > S.hoje;
+      return `<div class="assist-card" data-cor="${feita ? 'verde' : v.dia === S.hoje ? 'laranja' : CORES[i % CORES.length]}">
+        <div class="ad"><b>${v.dia.slice(8, 10)}</b><small>${DIAS_SEM[new Date(`${v.dia}T12:00:00Z`).getUTCDay()]}</small></div>
+        <div style="flex:1"><b>${esc(v.lider)}</b><br><small class="dica">${esc(v.turno)}${v.dia === S.hoje ? ' · <b>hoje</b>' : ''}</small></div>
+        <span class="status-pill ${feita ? 'bom' : futura || v.dia === S.hoje ? 'neutro' : 'ruim'}">${feita ? '✓ feita' : futura ? '🗓️ marcada' : v.dia === S.hoje ? '🎒 hoje' : 'não feita'}</span>
+      </div>`;
+    }).join('');
   }
 
   function renderColportor() {
     const sel = $('#selColportor');
-    if (sel.options.length !== S.colportores.length) {
-      sel.innerHTML = S.colportores.map((c) => `<option value="${c.id}">${esc(c.nome)} — ${esc(c.regiao)}</option>`).join('');
-    }
+    const optsC = [...S.colportores].sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    if (sel.dataset.k !== optsC) { sel.innerHTML = optsC; sel.dataset.k = optsC; }
     if (eu?.colportor) colportorId = eu.colportor.id;
     sel.closest('label').hidden = Boolean(eu?.colportor);
     sel.value = colportorId;
     const c = S.colportores.find((x) => x.id === colportorId);
     $('#btnNovaVenda').disabled = !c;
+    renderMinhasAssist(c);
     $('#cardMeta').hidden = !c;
     $('#chatForm').querySelector('button').disabled = !c;
     if (!c) {
@@ -305,12 +353,11 @@
     const m = c.meta?.definida ? c.meta : null;
     const vsEquipe = (v, ref, fmt) => (ref == null || !dc?.diasTrabalhados ? '' : v >= ref ? ` · ▲ acima da equipe (${fmt(ref)})` : ` · ▼ abaixo da equipe (${fmt(ref)})`);
     kpis($('#kpisColportor'), [
-      ['Vendido hoje (colportor)', brl(c.hoje.valor), `público ${brl(c.hoje.valorPublico)} · ${c.hoje.vendas} vendas`],
-      ['Posição na campanha', posC?.valorPublico ? `${posC.pos}º de ${total}` : '—', `${pos?.valorPublico ? `${pos.pos}º no pódio de hoje${pos.pos <= 3 ? ' 🏆' : ''}` : 'hoje ainda sem pódio'} · venda ao público`],
-      ['Campanha (colportor)', brl(c.campanha.valor), `público ${brl(c.campanha.valorPublico)} · ${c.campanha.vendas} vendas${m ? ` · ${pct(m.pct)} da meta` : ''}`],
-      ['Média por dia trabalhado', dc ? brl(dc.valorPorDia) : '—', dc ? `${dc.diasTrabalhados} dia(s) trabalhado(s)${m ? ` · precisa ${brl(m.necessarioPorDia)}/dia ${dc.valorPorDia >= m.necessarioPorDia ? '✅' : '⚠️'}` : ''}${vsEquipe(dc.valorPorDia, me?.valorPorDia, brl)}` : ''],
-      ['Ofertas por dia trabalhado', dc ? n1(dc.ofertasPorDia) : '—', dc ? `${dc.ofertas} ofertas na campanha · conversão ${pct1(dc.conversao)}${vsEquipe(dc.ofertasPorDia, me?.ofertasPorDia, n1)}` : 'preencha o Relatório do dia'],
-      ['Faltam', m ? `${m.diasRestantes} dia(s)` : '—', m ? `para ${brl(m.falta)} da meta${m.ate ? ` · até ${dataBr(m.ate)}` : ''}` : 'defina a sua meta abaixo'],
+      ['Hoje', brl(c.hoje.valor), `valor de compra · ${c.hoje.vendas} venda(s) · público ${brl(c.hoje.valorPublico)}`, { cor: 'azul', ico: '☀️' }],
+      ['Posição na campanha', posC?.valorPublico ? `${posC.pos}º de ${total}` : '—', pos?.valorPublico ? `${pos.pos}º no pódio de hoje${pos.pos <= 3 ? ' 🏆' : ''}` : 'hoje ainda sem pódio', { cor: 'laranja', ico: '🏆' }],
+      ['Campanha', brl(c.campanha.valor), `valor de compra · ${c.campanha.vendas} vendas${c.campanha.credito ? ` · ＋${brl(c.campanha.credito)} acima da tabela` : ''}`, { cor: 'verde', ico: '💰' }],
+      ['Média por dia', dc ? brl(dc.valorPorDia) : '—', dc ? `${dc.diasTrabalhados} dia(s) trabalhado(s)${vsEquipe(dc.valorPorDia, me?.valorPorDia, brl)}` : '', { cor: 'roxo', ico: '📈' }],
+      ['Ofertas por dia', dc ? n1(dc.ofertasPorDia) : '—', dc ? `conversão ${pct1(dc.conversao)}${vsEquipe(dc.ofertasPorDia, me?.ofertasPorDia, n1)}` : 'relate pelo WhatsApp: 8h 25 ofertas', { cor: 'teal', ico: '🗣️' }],
     ]);
     renderMetaPessoal(c);
     $('#fechColportor').outerHTML = `<span id="fechColportor">${chipRelato(c)}</span>`;
@@ -319,7 +366,7 @@
     $('#listaVendasColportor').innerHTML = vendas.length ? vendas.map((v) => `
       <li class="${v.desfeita ? 'desfeita' : ''} ${novas.has(v.id) ? 'nova' : ''}">
         <span class="hora">${hora(v.criadaEm)}</span>
-        <span class="desc">${v.qtd}x ${esc(v.produto)} <span class="dica">· ${esc(v.pagamento)}</span><span class="origem">${v.origem === 'whatsapp' ? 'WhatsApp' : 'app'}</span>${v.lancadaPor ? `<span class="origem">lançada por ${esc(lancadoPor(v.lancadaPor))}</span>` : ''}${v.correcoes ? '<span class="origem">corrigida</span>' : ''}</span>
+        <span class="desc">${v.qtd}x ${esc(v.produto)}${difTabela(v)}<span class="origem">${v.origem === 'whatsapp' ? 'WhatsApp' : 'app'}</span>${v.lancadaPor ? `<span class="origem">lançada por ${esc(lancadoPor(v.lancadaPor))}</span>` : ''}${v.correcoes ? '<span class="origem">corrigida</span>' : ''}</span>
         <span class="val">${brl(v.valor)}<small class="pub">público ${brl(v.valorPublico ?? v.valor)}</small></span>
         ${v.desfeita ? '<span class="dica">desfeita</span>' : `<button class="btn pequeno" data-desfazer="${v.id}">Desfazer</button>`}
       </li>`).join('') : '<li class="vazio">Nenhuma venda hoje. Toque em <b>＋ Nova venda</b> ou envie pelo WhatsApp.</li>';
@@ -367,17 +414,26 @@
       $('#metaResumo').innerHTML = `<p class="dica">${bolsa ? 'Quer bater a bolsa do seu curso? Escolha abaixo e informe até que data vai colportar.' : 'Defina sua meta da campanha e até que data vai colportar.'} O app calcula quanto precisa vender por dia.</p>`;
       return;
     }
+    const dc = c.desempenho?.campanha;
+    const ritmoOk = dc && dc.valorPorDia >= m.necessarioPorDia;
+    const R = 60; const C = 2 * Math.PI * R; const f = Math.max(0, Math.min(1, m.pct));
+    const corAnel = m.falta <= 0 ? 'var(--c-verde)' : m.pct >= 0.5 ? 'var(--c-azul)' : 'var(--c-laranja)';
     $('#metaResumo').innerHTML = `
-      <p class="dica">${m.tipo === 'bolsa' ? `🎓 Meta da bolsa de ${esc(bolsa?.curso || c.curso)}${bolsa?.faculdade ? ` (${esc(bolsa.faculdade)})` : ''}` : '🎯 Meta própria'} · realizado pelo valor de compra (preço colportor)</p>
-      <div class="barra-mini"><div style="width:${Math.min(100, m.pct * 100)}%"></div></div>
-      <div class="meta-pessoal">
-        <div>Meta<b>${brl(m.valor)}</b></div>
-        <div>Realizado (colportor)<b>${brl(m.realizado)} · ${pct(m.pct)}</b><small>público ${brl(m.realizadoPublico)}</small></div>
-        <div>Falta<b>${brl(m.falta)}</b></div>
-        ${m.ate
-          ? `<div>Colporto até<b>${dataBr(m.ate)}</b><small>${m.encerrou ? 'período encerrado' : `faltam ${m.diasRestantes} dia${m.diasRestantes === 1 ? '' : 's'} de trabalho (sem sábados)`}</small></div>`
-          : `<div>Dias trabalhados<b>${m.diasTrabalhados} de ${m.dias}</b><small>toque em editar e informe até que data vai colportar</small></div>`}
-        <div>Preciso vender por dia<b>${m.falta ? brl(m.necessarioPorDia) : 'Meta batida 🎉'}</b></div>
+      <p class="dica" style="margin-top:0">${m.tipo === 'bolsa' ? `🎓 Meta da bolsa de ${esc(bolsa?.curso || c.curso)}${bolsa?.faculdade ? ` (${esc(bolsa.faculdade)})` : ''}` : '🎯 Meta própria'} · conta o valor de compra (preço colportor)</p>
+      <div class="meta-dash">
+        <div class="meta-anel">
+          <svg viewBox="0 0 150 150"><circle class="fundo" cx="75" cy="75" r="${R}"/><circle class="valor" cx="75" cy="75" r="${R}" stroke="${corAnel}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg>
+          <div class="centro"><b>${pct(m.pct)}</b><small>da meta</small></div>
+        </div>
+        <div class="tiles">
+          ${tile('azul', '🎯', 'Meta', brl(m.valor), `${m.tipo === 'bolsa' ? 'bolsa do curso' : 'meta própria'}`)}
+          ${tile('verde', '💰', 'Realizado', brl(m.realizado), `público <b>${brl(m.realizadoPublico)}</b>`)}
+          ${tile(m.falta ? 'laranja' : 'verde', m.falta ? '⏳' : '🏁', 'Falta', m.falta ? brl(m.falta) : 'Meta batida 🎉')}
+          ${m.ate
+            ? tile('roxo', '📅', 'Colporto até', dataBr(m.ate), m.encerrou ? 'período encerrado' : `<b>${m.diasRestantes}</b> dia${m.diasRestantes === 1 ? '' : 's'} de trabalho (sem sábados)`)
+            : tile('roxo', '📅', 'Dias trabalhados', `${m.diasTrabalhados} de ${m.dias}`, 'toque em editar e informe a data final')}
+          ${m.falta ? tile(ritmoOk ? 'teal' : 'rosa', ritmoOk ? '✅' : '⚡', 'Preciso por dia', brl(m.necessarioPorDia), dc?.diasTrabalhados ? `hoje faço <b>${brl(dc.valorPorDia)}</b>/dia ${ritmoOk ? '— no ritmo!' : '— acelerar'}` : '') : ''}
+        </div>
       </div>`;
   }
   function atualizarCampoValor() {
@@ -406,43 +462,58 @@
   // *negrito* do WhatsApp
   const formatarWa = (t) => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
 
+  let diaRelatos = null; // dia escolhido na Gestão (hoje, ontem ou outro)
   function renderGestao() {
     renderMensagem();
     const f = relatos();
     kpis($('#kpisGestao'), [
-      ['Vendido hoje (colportor)', brl(S.kpis.valorHoje), `público ${brl(S.kpis.valorHojePublico)} · ${S.kpis.vendasHoje} vendas`],
-      ['Relataram hoje', `${f.relataram}/${f.total}`, `${f.semRelato} ainda sem vendas`],
-      ['Meta da campanha', pct(S.meta.pct), `projeção ${pct(S.meta.projecaoPct)}`],
+      ['Vendido hoje', brl(S.kpis.valorHoje), `valor de compra · público ${brl(S.kpis.valorHojePublico)} · ${S.kpis.vendasHoje} vendas`, { ico: '☀️' }],
+      ['Relataram hoje', `${f.relataram}/${f.total}`, `${f.semRelato} ainda sem vendas`, { ico: '✅' }],
+      ['Meta da equipe', pct(S.meta.pct), `esperado hoje ${pct(S.meta.esperadoPct)} · projeção ${pct(S.meta.projecaoPct)}`, { ico: '🎯' }],
     ]);
-    $('#resumoFech').textContent = `${f.relataram} relataram · ${f.semRelato} sem relato`;
 
-    const ultimaVenda = (id) => S.vendasHoje.filter((v) => v.colportorId === id && !v.desfeita).map((v) => v.criadaEm).sort().at(-1);
-    const linhas = [...S.colportores].sort((a, b) => (a.hoje.vendas > 0) - (b.hoje.vendas > 0) || a.nome.localeCompare(b.nome));
+    // ----- relatos de um dia (hoje, ontem ou outro dos últimos 21) -----
+    const dias = Object.keys(S.relatosDias || {}).sort().reverse();
+    if (!diaRelatos || !dias.includes(diaRelatos)) diaRelatos = S.hoje;
+    const ontem = dias[1];
+    $('#diasRelatos').innerHTML = `
+      <button data-dia-rel="${S.hoje}" class="${diaRelatos === S.hoje ? 'ativo' : ''}">Hoje</button>
+      ${ontem ? `<button data-dia-rel="${ontem}" class="${diaRelatos === ontem ? 'ativo' : ''}">Ontem</button>` : ''}
+      <select id="diaRelSel" aria-label="Outro dia">${dias.map((d) => `<option value="${d}"${d === diaRelatos ? ' selected' : ''}>${rotDia(d)}</option>`).join('')}</select>`;
+    const L = S.relatosDias?.[diaRelatos] || {};
+    const eHoje = diaRelatos === S.hoje;
+    const relat = S.colportores.filter((c) => L[c.id]?.vendas > 0).length;
+    $('#tituloRelatos').textContent = `📋 Relatos — ${eHoje ? 'hoje' : rotDia(diaRelatos)}`;
+    $('#resumoFech').textContent = `${relat} relataram · ${S.colportores.length - relat} sem relato`;
+    $('#btnLembrete').hidden = !eHoje;
+    const linhas = [...S.colportores].sort((a, b) => ((L[b.id]?.valor || 0) - (L[a.id]?.valor || 0)) || a.nome.localeCompare(b.nome));
     $('#tabFech').innerHTML = `
-      <thead><tr><th>Colportor</th><th>Situação</th><th>Vendas do dia</th><th>Última venda</th><th>Lembrete 21h</th></tr></thead>
-      <tbody>${linhas.length ? '' : '<tr><td colspan="5" class="vazio">Nenhum colportor cadastrado ainda.</td></tr>'}${linhas.map((c) => {
-        const ult = ultimaVenda(c.id);
-        const st = c.hoje.vendas > 0 ? '<span class="chip ok">Relatou</span>' : '<span class="chip bad">Sem relato</span>';
-        return `<tr>
-          <td><b>${esc(c.nome)}</b><br><span class="dica">${esc(c.regiao)}</span></td>
-          <td>${st}</td>
-          <td class="num">${brl(c.hoje.valor)}<br><span class="dica">público ${brl(c.hoje.valorPublico)} · ${c.hoje.vendas} vendas</span></td>
-          <td class="num">${ult ? hora(ult) : '—'}</td>
-          <td class="num">${lembreteDe(c) ? hora(lembreteDe(c)) : '—'}</td>
+      <thead><tr><th>Colportor</th><th>Situação</th><th class="num">Vendas</th><th class="num">Horas · ofertas</th><th class="num">Última venda</th><th class="num">Lembrete 21h</th></tr></thead>
+      <tbody>${linhas.length ? '' : '<tr><td colspan="6" class="vazio">Nenhum colportor cadastrado ainda.</td></tr>'}${linhas.map((c) => {
+        const r = L[c.id] || {};
+        const ok = r.vendas > 0;
+        return `<tr data-cor="${ok ? 'verde' : 'vermelho'}">
+          <td><div class="nome-c"><span class="av">${esc(iniciaisDe(c.nome))}</span>${esc(c.nome)}</div></td>
+          <td>${ok ? '<span class="status-pill bom">✓ Relatou</span>' : '<span class="status-pill ruim">✗ Sem relato</span>'}</td>
+          <td class="num"><b>${brl(r.valor || 0)}</b><br><span class="dica">${r.vendas || 0} venda(s) · público ${brl(r.valorPublico || 0)}</span></td>
+          <td class="num">${r.horas != null ? `${n1(r.horas)} h · ${r.ofertas} ofertas` : '<span class="dica">—</span>'}</td>
+          <td class="num">${r.ultima ? hora(r.ultima) : '—'}</td>
+          <td class="num">${r.lembrete ? hora(r.lembrete) : '—'}</td>
         </tr>`;
       }).join('')}</tbody>`;
 
     $('#qtdVendasHoje').textContent = `${S.kpis.vendasHoje} ativas`;
     $('#tabVendas').innerHTML = S.vendasHoje.length ? `
-      <thead><tr><th>Hora</th><th>Colportor</th><th>Produto</th><th>Qtd</th><th>Pagamento</th><th>Colportor</th><th>Público</th><th>Origem</th><th></th></tr></thead>
-      <tbody>${S.vendasHoje.map((v) => `
-        <tr class="${v.desfeita ? 'desfeita' : ''} ${novas.has(v.id) ? 'nova' : ''}">
-          <td class="num">${hora(v.criadaEm)}</td><td>${esc(v.colportor)}</td><td>${esc(v.produto)}</td>
-          <td class="num">${v.qtd}</td><td>${esc(v.pagamento)}</td><td class="num">${brl(v.valor)}</td><td class="num">${brl(v.valorPublico ?? v.valor)}</td>
-          <td>${v.origem === 'whatsapp' ? 'WhatsApp' : 'App'}${v.lancadaPor ? ` · por ${esc(lancadoPor(v.lancadaPor))}` : ''}${v.correcoes ? ' · corrigida' : ''}</td>
-          <td>${v.desfeita ? '<span class="dica">desfeita</span>' : ''}</td>
+      <thead><tr><th>Hora</th><th>Colportor</th><th>Produto</th><th class="num">Compra</th><th class="num">Público</th><th>Origem</th></tr></thead>
+      <tbody>${S.vendasHoje.map((v, i) => `
+        <tr class="${v.desfeita ? 'desfeita' : ''} ${novas.has(v.id) ? 'nova' : ''}" data-cor="${v.desfeita ? 'vermelho' : CORES[i % CORES.length]}">
+          <td class="num">${hora(v.criadaEm)}</td><td><b>${esc(v.colportor)}</b></td><td>${v.qtd}x ${esc(v.produto)}${difTabela(v)}</td>
+          <td class="num">${brl(v.valor)}</td><td class="num">${brl(v.valorPublico ?? v.valor)}</td>
+          <td>${v.origem === 'whatsapp' ? 'WhatsApp' : 'App'}${v.lancadaPor ? ` · por ${esc(lancadoPor(v.lancadaPor))}` : ''}${v.correcoes ? ' · corrigida' : ''}${v.desfeita ? ' · <b>desfeita</b>' : ''}</td>
         </tr>`).join('')}</tbody>` : '<tbody><tr><td class="vazio">Nenhuma venda hoje ainda.</td></tr></tbody>';
   }
+  $('#diasRelatos').addEventListener('click', (e) => { const b = e.target.closest('[data-dia-rel]'); if (b) { diaRelatos = b.dataset.diaRel; renderGestao(); } });
+  $('#diasRelatos').addEventListener('change', (e) => { if (e.target.id === 'diaRelSel') { diaRelatos = e.target.value; renderGestao(); } });
 
   // ---------- Desafios ----------
   const ICONE_CAT = { vendas: '💰', qtdVendas: '🧾', ofertas: '🗣️', horas: '⏱️', conversao: '🎯' };
@@ -660,44 +731,65 @@
       <span>Dia <b>${m.diasDecorridos}</b> de ${m.diasTotais}</span>
       ${m.origemMeta === 'fixa' ? `<span>Soma das metas dos colportores <b>${m.somaMetas ? brl0(m.somaMetas) : '—'}</b>${m.somaMetas ? ` (${pct(m.pctSoma)} · ${nCol})` : ' (nenhum colportor definiu ainda)'}</span>` : ''}`;
     const atinge = m.projecao >= m.metaValor;
+    const dif = m.pct - m.esperadoPct;
     kpis($('#kpisMeta'), [
-      ['Ritmo atual', `${brl0(m.ritmoDiario)}/dia`, 'média da equipe'],
-      ['Necessário', `${brl0(m.necessarioPorDia)}/dia`, `nos ${m.diasRestantes} dias restantes`],
-      ['Projeção', atinge ? 'Bate a meta ✅' : 'Abaixo da meta', `${brl0(m.projecao - m.metaValor)} vs. meta`],
-      ['Falta', brl0(Math.max(0, m.metaValor - m.realizado)), ''],
+      ['Dias de campanha', `${m.diasDecorridos} de ${m.diasTotais}`, `faltam ${m.diasRestantes} dias de trabalho · até ${dataBr(m.fim || S.campanha.fim)}`, { cor: 'azul', ico: '📅' }],
+      ['Como estamos', dif >= 0 ? `▲ ${pct(dif)}` : `▼ ${pct(-dif)}`, `${dif >= 0 ? 'adiantados' : 'atrasados'} · esperado hoje ${pct(m.esperadoPct)}`, { cor: dif >= 0 ? 'verde' : 'vermelho', ico: dif >= 0 ? '🚀' : '⚠️' }],
+      ['Ritmo atual', `${brl0(m.ritmoDiario)}/dia`, `${brl0(m.ritmoDiario / Math.max(1, m.colportores))} por colportor/dia`, { cor: 'teal', ico: '⚡' }],
+      ['Necessário', `${brl0(m.necessarioPorDia)}/dia`, `${brl0(m.necessarioPorColportorDia)} por colportor/dia`, { cor: 'laranja', ico: '📌' }],
+      ['Projeção', brl0(m.projecao), atinge ? 'bate a meta ✅' : `${brl0(m.metaValor - m.projecao)} abaixo da meta`, { cor: atinge ? 'verde' : 'rosa', ico: '🔮' }],
+      ['Média por colportor', brl0(m.mediaPorColportor), `meta por colportor ${brl0(m.metaPorColportor)}`, { cor: 'roxo', ico: '👥' }],
     ]);
-    $('#graficoMeta').innerHTML = grafico(m);
+    const box = $('#graficoMeta');
+    box.innerHTML = grafico(m, Math.max(320, Math.round(box.clientWidth || 800)));
   }
 
-  function grafico(m) {
-    const W = 800; const H = 260; const pl = 84; const pr = 16; const pt = 16; const pb = 28;
-    const bruto = Math.max(m.metaValor, m.origemMeta === 'fixa' ? m.somaMetas || 0 : 0, m.projecao, m.realizado) * 1.05;
-    const mag = 10 ** Math.floor(Math.log10(bruto / 4));
-    const passo = Math.ceil(bruto / 4 / mag) * mag;   // divisões "redondas"
-    const ymax = passo * 4;
-    const x = (i) => pl + (i / (m.diasTotais - 1)) * (W - pl - pr);
+  /** Acumulado × meta: área do realizado, ritmo ideal até a meta, projeção e marcos de mês. */
+  function grafico(m, W = 800) {
+    const pequeno = W < 560;
+    const H = pequeno ? 260 : 320; const pl = pequeno ? 46 : 60; const pr = pequeno ? 12 : 20; const pt = 22; const pb = 34;
+    const css = (v, d) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || d;
+    const cReal = css('--c-azul', '#0ea5e9'); const cMeta = css('--c-verde', '#10b981'); const cProj = css('--c-laranja', '#f59e0b');
+    const linha = css('--line', '#333'); const muted = css('--muted', '#999'); const txt = css('--text', '#fff');
+    const total = m.diasCal || m.diasTotais; // eixo em dias de calendário
+    const bruto = Math.max(m.metaValor, m.projecao, m.realizado) * 1.08;
+    const mag = 10 ** Math.floor(Math.log10(bruto / 4)); const passo = Math.ceil(bruto / 4 / mag) * mag; const ymax = passo * 4;
+    const x = (i) => pl + (i / Math.max(1, total - 1)) * (W - pl - pr);
     const y = (v) => pt + (1 - v / ymax) * (H - pt - pb);
-    const ticks = [0, 1, 2, 3, 4].map((k) => k * passo);
-    const real = m.porDia.map((d, i) => `${x(i)},${y(d.acumulado)}`).join(' ');
-    const ult = m.porDia.length - 1;
-    const ultV = m.porDia[ult]?.acumulado || 0;
-    const cor = getComputedStyle(document.documentElement).getPropertyValue('--serie').trim() || '#38a9e0';
-    const linha = getComputedStyle(document.documentElement).getPropertyValue('--line').trim();
-    const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+    const curto = (v) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} mil` : Math.round(v).toLocaleString('pt-BR'));
+    const ini = m.inicio || S.campanha.inicio;
+    const diaI = (i) => new Date(Date.parse(ini + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+    // ritmo ideal: cresce só nos dias de trabalho (sábado fica plano)
+    let acc = 0; const porDiaTrab = m.metaValor / Math.max(1, m.diasTotais); const ideal = [];
+    for (let i = 0; i < total; i++) { if (new Date(diaI(i) + 'T12:00:00Z').getUTCDay() !== 6) acc += porDiaTrab; ideal.push(acc); }
+    const pIdeal = ideal.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const ult = m.porDia.length - 1; const ultV = m.porDia[ult]?.acumulado || 0;
+    const pReal = m.porDia.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.acumulado).toFixed(1)}`).join(' ');
+    const area = m.porDia.length ? `${pReal} L${x(ult).toFixed(1)},${y(0)} L${x(0)},${y(0)} Z` : '';
+    const meses = []; for (let i = 1; i < total; i++) if (diaI(i).slice(8) === '01') meses.push(i);
+    const nomeMes = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+    const idealHoje = ideal[ult] || 0;
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendas acumuladas comparadas à meta">
-      ${ticks.map((t) => `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="${linha}"/><text x="${pl - 8}" y="${y(t) + 4}" text-anchor="end">${brl0(t)}</text>`).join('')}
-      <line x1="${x(0)}" y1="${y(0)}" x2="${x(m.diasTotais - 1)}" y2="${y(m.metaValor)}" stroke="${muted}" stroke-dasharray="2 4" stroke-width="1.5"/>
-      <text x="${x(m.diasTotais - 1)}" y="${y(m.metaValor) - 6}" text-anchor="end">${m.origemMeta === 'fixa' ? 'meta da equipe' : 'meta'}</text>
-      ${m.origemMeta === 'fixa' && m.somaMetas ? `<line x1="${x(0)}" y1="${y(0)}" x2="${x(m.diasTotais - 1)}" y2="${y(m.somaMetas)}" stroke="${muted}" stroke-dasharray="8 4" stroke-width="1.5" opacity=".7"/>
-      <text x="${x(m.diasTotais - 1)}" y="${y(m.somaMetas) + 16}" text-anchor="end">soma dos colportores</text>` : ''}
-      <line x1="${x(ult)}" y1="${y(ultV)}" x2="${x(m.diasTotais - 1)}" y2="${y(m.projecao)}" stroke="${cor}" stroke-dasharray="6 5" stroke-width="2" opacity=".6"/>
-      <text x="${x(m.diasTotais - 1)}" y="${y(m.projecao) + 16}" text-anchor="end">projeção</text>
-      <polyline points="${real}" fill="none" stroke="${cor}" stroke-width="3" stroke-linejoin="round"/>
-      <circle cx="${x(ult)}" cy="${y(ultV)}" r="5" fill="${cor}"/>
-      <text x="${pl}" y="${H - 8}">${new Date(S.campanha.inicio + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</text>
-      <text x="${x(ult)}" y="${H - 8}" text-anchor="middle">hoje</text>
-      <text x="${W - pr}" y="${H - 8}" text-anchor="end">${new Date(S.campanha.fim + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</text>
-    </svg>`;
+      <defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cReal}" stop-opacity=".45"/><stop offset="1" stop-color="${cReal}" stop-opacity="0.02"/></linearGradient></defs>
+      ${[0, 1, 2, 3, 4].map((k) => `<line x1="${pl}" x2="${W - pr}" y1="${y(k * passo)}" y2="${y(k * passo)}" stroke="${linha}" ${k ? 'stroke-dasharray="3 5"' : ''}/><text x="${pl - 8}" y="${y(k * passo) + 4}" text-anchor="end" fill="${muted}" font-size="11">${curto(k * passo)}</text>`).join('')}
+      ${meses.map((i) => `<line x1="${x(i)}" x2="${x(i)}" y1="${pt}" y2="${y(0)}" stroke="${linha}" stroke-dasharray="2 6"/><text x="${x(i) + 4}" y="${pt + 10}" fill="${muted}" font-size="11" font-weight="700">${nomeMes(diaI(i))}</text>`).join('')}
+      <line x1="${pl}" x2="${W - pr}" y1="${y(m.metaValor)}" y2="${y(m.metaValor)}" stroke="${cMeta}" stroke-width="1.5" opacity=".6"/>
+      <text x="${W - pr}" y="${y(m.metaValor) - 7}" text-anchor="end" fill="${cMeta}" font-size="12" font-weight="800">🎯 meta ${brl0(m.metaValor)}</text>
+      <path d="${pIdeal}" fill="none" stroke="${cMeta}" stroke-width="2" stroke-dasharray="7 5"/>
+      <path d="${area}" fill="url(#gArea)"/>
+      <path d="${pReal}" fill="none" stroke="${cReal}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <line x1="${x(ult)}" y1="${y(ultV)}" x2="${x(total - 1)}" y2="${y(m.projecao)}" stroke="${cProj}" stroke-dasharray="5 5" stroke-width="2.5"/>
+      <circle cx="${x(total - 1)}" cy="${y(m.projecao)}" r="4.5" fill="${cProj}"/>
+      <text x="${x(total - 1) - 8}" y="${y(m.projecao) + (m.projecao > m.metaValor ? -10 : 18)}" text-anchor="end" fill="${cProj}" font-size="12" font-weight="800">projeção ${brl0(m.projecao)}</text>
+      <line x1="${x(ult)}" x2="${x(ult)}" y1="${pt}" y2="${y(0)}" stroke="${txt}" opacity=".25"/>
+      <circle cx="${x(ult)}" cy="${y(idealHoje)}" r="4" fill="none" stroke="${cMeta}" stroke-width="2"/>
+      <circle cx="${x(ult)}" cy="${y(ultV)}" r="6" fill="${cReal}" stroke="${css('--card', '#111')}" stroke-width="2"/>
+      <text x="${x(ult) + 10}" y="${y(ultV) - 8}" fill="${txt}" font-size="13" font-weight="800">${brl0(ultV)}</text>
+      <text x="${pl}" y="${H - 10}" fill="${muted}" font-size="11">${dataBr(ini).slice(0, 5)}</text>
+      <text x="${x(ult)}" y="${H - 10}" text-anchor="middle" fill="${txt}" font-size="11" font-weight="800">hoje</text>
+      <text x="${W - pr}" y="${H - 10}" text-anchor="end" fill="${muted}" font-size="11">${dataBr(m.fim || S.campanha.fim).slice(0, 5)}</text>
+    </svg>
+    <div class="legenda-graf"><span><i style="background:${cReal}"></i>Realizado (compra)</span><span><i style="background:${cMeta}"></i>Ritmo ideal até a meta</span><span><i style="background:${cProj}"></i>Projeção no ritmo atual</span></div>`;
   }
 
   // ---------- Abas ----------
@@ -800,7 +892,11 @@
   function atualizarTotal() {
     const p = S.produtos.find((x) => x.id === $('#fProduto').value);
     const q = Number($('#fQtd').value) || 0;
-    $('#fTotal').textContent = p ? `Total: ${brl(p.preco * q)}${p.precoPublico && p.precoPublico !== p.preco ? ` · público ${brl(p.precoPublico * q)}` : ''}` : '';
+    const tabela = p ? (p.precoPublico ?? p.preco) * q : 0;
+    const vf = paraNumero($('#fValorFinal').value);
+    const dif = vf ? vf - tabela : 0;
+    $('#fValorFinal').placeholder = p ? `tabela ${brl(tabela)}` : '';
+    $('#fTotal').innerHTML = p ? `Compra (conta para a meta): <b>${brl(p.preco * q)}</b> · tabela ao público ${brl(tabela)}${vf && Math.abs(dif) >= 0.01 ? `<br><span class="acima"${dif < 0 ? ' style="color:var(--c-vermelho)"' : ''}>${dif > 0 ? '＋' : '−'}${brl(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'} da tabela · crédito seu</span>` : ''}` : '';
   }
   $('#btnNovaVenda').onclick = () => {
     if (!S) return;
@@ -812,6 +908,7 @@
     $('#fProduto').innerHTML = ordem.map((g) => `<optgroup label="${esc(g)}">${grupos[g].map((p) =>
       `<option value="${p.id}">${esc(p.nomeCurto || p.nome)} — ${brl(p.preco)}${p.precoPublico && p.precoPublico !== p.preco ? ` (público ${brl(p.precoPublico)})` : ''}</option>`).join('')}</optgroup>`).join('');
     $('#fQtd').value = 1;
+    $('#fValorFinal').value = '';
     $('#fDia').value = S.hoje; $('#fDia').max = S.hoje; $('#fDia').min = S.campanha?.inicio || '';
     $('#fDiaDica').hidden = true;
     $('#fPagamento').innerHTML = PAGAMENTOS.map((p, i) => `<label><input type="radio" name="pag" value="${p}" ${i === 0 ? 'checked' : ''}/> ${p}</label>`).join('');
@@ -820,6 +917,8 @@
     atualizarTotal();
     dlg.showModal();
   };
+  const paraNumero = (t) => { const s = String(t || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); const n = Number(s); return s && Number.isFinite(n) && n > 0 ? n : 0; };
+  $('#fValorFinal').oninput = atualizarTotal;
   $('#fProduto').onchange = atualizarTotal;
   $('#fQtd').oninput = atualizarTotal;
   $('#fDia').onchange = () => { $('#fDiaDica').hidden = !$('#fDia').value || $('#fDia').value === S.hoje; };
@@ -832,6 +931,7 @@
         colportorId, produtoId: $('#fProduto').value, qtd: Number($('#fQtd').value),
         pagamento: document.querySelector('input[name=pag]:checked')?.value, chave: $('#formVenda').dataset.chave,
         ...($('#fDia').value && $('#fDia').value !== S.hoje ? { dia: $('#fDia').value } : {}),
+        ...(paraNumero($('#fValorFinal').value) ? { valorFinal: paraNumero($('#fValorFinal').value) } : {}),
       });
       dlg.close();
       if (r.duplicada) return;   // envio repetido da mesma venda: já registrada, não avisa de novo
@@ -954,7 +1054,7 @@
   };
 
   // ---------- Cadastro (pelo aplicativo, com e-mail + senha e aprovação do Diretor) ----------
-  const PERFIS = { colportor: 'Colportor', lider: 'Líder/Caixa', diretor: 'Diretor' };
+  const PERFIS = { colportor: 'Colportor', lider: 'Líder', caixa: 'Caixa', diretor: 'Diretor' };
   const CIDADES = ['Iguatu', 'Acopiara', 'Cariús', 'Cedro', 'Crato', 'Deputado Irapuan Pinheiro', 'Icó', 'Jaguaretama', 'Jaguaribe',
     'Juazeiro do Norte', 'Jucás', 'Lavras da Mangabeira', 'Limoeiro do Norte', 'Milhã', 'Mombaça', 'Morada Nova', 'Orós', 'Pereiro',
     'Piquet Carneiro', 'Quixadá', 'Quixelô', 'Quixeré', 'Russas', 'Saboeiro', 'Senador Pompeu', 'Solonópole', 'Tauá', 'Várzea Alegre'];
@@ -1672,13 +1772,17 @@
       .sort((a, b) => b.hoje - a.hoje || a.l.nome.localeCompare(b.l.nome, 'pt-BR'));
     const totC = com.reduce((s, x) => s + Math.max(x.cs.length, x.l.previstos || 0), 0);
     $('#qtdLocais').textContent = com.length ? `${com.length} locais · ${totC} colportores` : '';
-    $('#resumoLocais').innerHTML = (sede ? `<li class="rl-sede"><span>🏠 <b>Sede · ${esc(sede.nome)}</b></span><small>ponto de saída das assistências</small></li>` : '')
-      + (com.length ? com.map(({ l, cs, hoje }) => {
+    const COR_SEG = { 'Casa em casa': 'azul', 'Indicação': 'verde', Agendista: 'roxo', Palestrante: 'laranja', 'Igrejas evangélicas': 'rosa', 'Comércio': 'teal' };
+    $('#resumoLocais').innerHTML = (sede ? `<div class="tile" data-cor="indigo" style="margin-bottom:8px"><div class="t-rot">🏠 Sede · ${esc(sede.nome)}</div><div class="t-sub">ponto de saída das assistências</div></div>` : '')
+      + (com.length ? com.map(({ l, cs, hoje }, i) => {
         const faltam = Math.max(0, (l.previstos || 0) - cs.length);
-        const cores = [...new Set(cs.map((c) => corLider(c.liderId)))].map((c) => `<i class="ponto-lider" style="background:${c}"></i>`).join('');
-        return `<li data-local="${l.id}"><span>${cores || '<i class="ponto-lider" style="background:var(--l0)"></i>'} <b>${esc(l.nome)}</b><small> · ${cs.length}${faltam ? ` + ${faltam} prev.` : ''} 🎒${sede ? ` · ${fmtKm(km(sede, l))}` : ''}</small></span><b class="rl-val">${hoje ? brl0(hoje) : '—'}</b></li>`;
+        return `<details class="local-grupo" data-cor="${CORES[i % CORES.length]}">
+          <summary><span>📍 ${esc(l.nome)} <small class="dica">· ${cs.length} colportor${cs.length === 1 ? '' : 'es'}${faltam ? ` + ${faltam} prev.` : ''}${sede ? ` · ${fmtKm(km(sede, l))}` : ''}</small></span><b class="rl-val" style="margin-left:auto">${hoje ? brl0(hoje) : ''}</b></summary>
+          <ul>${cs.sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => `<li><span><b>${esc(c.nome)}</b>${c.hoje.vendas ? ` <small class="dica">· ${brl0(c.hoje.valorPublico)} hoje</small>` : ''}</span><span class="seg-chip" data-cor="${COR_SEG[c.segmento] || 'indigo'}">${esc(c.segmento || '—')}</span></li>`).join('') || '<li class="dica">Previstos, ainda sem colportor ligado.</li>'}
+          <li><button class="link" data-local="${l.id}">🗺️ ver no mapa</button></li></ul>
+        </details>`;
       }).join('')
-        : `<li class="vazio">${eu?.diretor ? 'Abra "Sinalizar colportores" e informe quantos ficarão em cada cidade ou bairro.' : 'Os locais com colportores aparecem aqui.'}</li>`);
+        : `<p class="vazio">${eu?.diretor ? 'Abra "Sinalizar colportores" e informe quantos ficarão em cada cidade ou bairro.' : 'Os locais com colportores aparecem aqui.'}</p>`);
   }
   $('#resumoLocais').addEventListener('click', (e) => {
     const li = e.target.closest('[data-local]');
@@ -1783,12 +1887,21 @@
       : eu.gestor.perfil === 'diretor' ? 'Diretor: vê e ajusta a escala de todos os líderes.' : `Você: Líder ${esc(primeiro(eu.gestor.nome))}.`;
     const el = $('#escConteudo');
     if (!ls.length) {
-      el.innerHTML = '<p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro, com o perfil Líder/Caixa.</p>';
+      el.innerHTML = '<p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro, com o perfil Líder.</p>';
       return;
     }
+    const resumoLideres = ls.map((l) => {
+      let tot = 0; let feitas = 0; let kmS = 0;
+      for (const d of dias) { const r = roteiro(l.id, d); tot += r.pernas.length; feitas += r.pernas.filter((p) => p.status === 'realizada').length; kmS += r.total; }
+      const pc = tot ? feitas / tot : 0;
+      return `<div class="assist-card" style="--cor:${corLider(l.id)};--cor-bg:color-mix(in srgb, ${corLider(l.id)} 14%, transparent)">
+        <div class="ad"><b>${feitas}</b><small>de ${tot}</small></div>
+        <div style="flex:1"><b>🧭 ${esc(l.nome)}</b><div class="mini-barra" style="--cor:${corLider(l.id)}"><i style="width:${pc * 100}%"></i></div><small class="dica">${tot ? `${Math.round(pc * 100)}% das visitas feitas · ${fmtKm(kmS)} na semana` : 'sem visitas na semana'}</small></div>
+      </div>`;
+    }).join('');
     if (escLiderSel === 'todos') {
       escDiaSel = null;
-      el.innerHTML = `<div class="tabela-wrap"><table class="tab-escala">
+      el.innerHTML = `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:12px">${resumoLideres}</div><div class="tabela-wrap"><table class="tab-escala">
         <thead><tr><th>Líder</th>${dias.map((d, i) => `<th>${DIAS_CURTOS[i]} ${fmtDia(d)}</th>`).join('')}<th>Semana</th></tr></thead>
         <tbody>${ls.map((l) => {
           let kmSem = 0; let tot = 0; let feitas = 0;
@@ -1811,7 +1924,8 @@
     const opcoesColp = `<option value="">Colportor…</option>${grupo.length ? `<optgroup label="Do grupo">${grupo.map((c) => `<option value="${c.id}">${esc(c.nome)} — ${esc(c.regiao)}</option>`).join('')}</optgroup>` : ''}${outros.length ? `<optgroup label="Outros">${outros.map((c) => `<option value="${c.id}">${esc(c.nome)} — ${esc(c.regiao)}</option>`).join('')}</optgroup>` : ''}`;
     el.innerHTML = `<div class="dias-escala">${dias.map((d, i) => {
       const r = roteiro(lid, d);
-      return `<div class="dia-card${d === hojeK ? ' hoje' : ''}${d === escDiaSel ? ' selecionado' : ''}">
+      const PAR = [['--c-azul', '--c-indigo'], ['--c-teal', '--c-azul'], ['--c-verde', '--c-teal'], ['--c-roxo', '--c-rosa'], ['--c-laranja', '--c-rosa'], ['--c-indigo', '--c-roxo']][i];
+      return `<div class="dia-card${d === hojeK ? ' hoje' : ''}${d === escDiaSel ? ' selecionado' : ''}" style="--cor:var(${PAR[0]});--cor2:var(${PAR[1]})">
         <div class="dia-topo" data-dia="${d}" title="Ver o trajeto no mapa"><div><b>${['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'][i]}</b> <small>${fmtDia(d)}</small></div><span class="km">${r.pernas.length ? `🗺️ ${fmtKm(r.total)}` : ''}</span></div>
         ${r.pernas.map((p, n) => `
           <div class="visita${p.status === 'realizada' ? ' feita' : ''}">
@@ -1927,7 +2041,7 @@
           <div>Assistências<b>${l.assist.realizadas}/${l.assist.planejadas}</b>feitas na semana</div>
           <div>Média por colportor<b>${brl0(l.colportores ? l.campanha.valorPublico / l.colportores : 0)}</b>na campanha</div>
         </div>
-      </div>`).join('') : '<div class="cartao"><p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro (perfil Líder/Caixa) e o Diretor liga cada colportor ao seu líder.</p></div>';
+      </div>`).join('') : '<div class="cartao"><p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro (perfil Líder) e o Diretor liga cada colportor ao seu líder.</p></div>';
 
     // legenda (sempre presente com 2+ séries) e gráfico de linhas
     const series = L_.slice().sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -1941,8 +2055,22 @@
     const dias = DIAS_CURTOS.map((_, i) => addDias(S.semanaAtual, i));
     $('#lAssist').innerHTML = L_.length ? `<thead><tr><th>Líder</th><th>Planejadas</th><th>Realizadas</th><th>Distância na semana</th></tr></thead><tbody>${series.map((l) => {
       const kmSem = dias.reduce((s, d) => s + roteiro(l.id, d).total, 0);
-      return `<tr><td><span style="display:inline-flex;gap:6px;align-items:center"><i class="ponto-lider" style="background:${corLider(l.id)}"></i><b>${esc(l.nome)}</b></span></td><td class="num">${l.assist.planejadas}</td><td class="num">${l.assist.realizadas}</td><td class="num">${fmtKm(kmSem)}</td></tr>`;
+      return `<tr style="--cor:${corLider(l.id)};--cor-bg:color-mix(in srgb, ${corLider(l.id)} 12%, transparent)"><td><b>${esc(l.nome)}</b></td><td class="num">${l.assist.planejadas}</td><td class="num">${l.assist.realizadas}</td><td class="num">${fmtKm(kmSem)}</td></tr>`;
     }).join('')}</tbody>` : '';
+
+    // histórico: por líder, total de assistências feitas e vendas nesses dias
+    $('#lHistorico').innerHTML = L_.length ? series.map((l) => {
+      const h = l.historico || { feitas: 0, lista: [] };
+      const cor = corLider(l.id);
+      return `<details class="local-grupo" style="--cor:${cor};--cor-bg:color-mix(in srgb, ${cor} 13%, transparent)"${L_.length === 1 ? ' open' : ''}>
+        <summary><span>🧭 ${esc(l.nome)}</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          <span class="status-pill neutro">${h.feitas} assistência${h.feitas === 1 ? '' : 's'}</span>
+          <span class="status-pill bom">${brl0(h.valor || 0)} vendidos</span></span></summary>
+        <ul>${h.lista.length ? h.lista.map((x) => `<li><span><b>${esc(x.colportor)}</b> <small class="dica">· ${rotDia(x.dia)} · ${esc(x.turno)}</small></span><span>${x.vendas ? `<b>${brl(x.valor)}</b> <small class="dica">${x.vendas} venda(s)</small>` : '<small class="dica">sem venda</small>'}</span></li>`).join('')
+          : '<li class="dica">Nenhuma assistência marcada como feita ainda. Na escala (aba Mapa), marque ✓ quando a visita acontecer.</li>'}
+        ${h.feitas ? `<li><span class="dica">Média por assistência</span><b>${brl((h.valor || 0) / h.feitas)}</b></li>` : ''}</ul>
+      </details>`;
+    }).join('') : '<p class="vazio">Os líderes aparecem aqui depois de cadastrados.</p>';
   }
 
   function graficoLinhas(series, W = 640) {
