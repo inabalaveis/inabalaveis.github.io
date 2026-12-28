@@ -60,6 +60,9 @@
     return json;
   }
 
+  // "Mário (Diretor)" — quem lançou a venda na conta do colportor
+  const lancadoPor = (p) => `${String(p.nome || '').split(' ')[0]} (${p.perfil === 'diretor' ? 'Diretor' : 'Líder/Caixa'})`;
+
   async function desfazer(id) {
     try {
       const r = await post(`/api/vendas/${id}/desfazer`);
@@ -316,7 +319,7 @@
     $('#listaVendasColportor').innerHTML = vendas.length ? vendas.map((v) => `
       <li class="${v.desfeita ? 'desfeita' : ''} ${novas.has(v.id) ? 'nova' : ''}">
         <span class="hora">${hora(v.criadaEm)}</span>
-        <span class="desc">${v.qtd}x ${esc(v.produto)} <span class="dica">· ${esc(v.pagamento)}</span><span class="origem">${v.origem === 'whatsapp' ? 'WhatsApp' : 'app'}</span>${v.correcoes ? '<span class="origem">corrigida</span>' : ''}</span>
+        <span class="desc">${v.qtd}x ${esc(v.produto)} <span class="dica">· ${esc(v.pagamento)}</span><span class="origem">${v.origem === 'whatsapp' ? 'WhatsApp' : 'app'}</span>${v.lancadaPor ? `<span class="origem">lançada por ${esc(lancadoPor(v.lancadaPor))}</span>` : ''}${v.correcoes ? '<span class="origem">corrigida</span>' : ''}</span>
         <span class="val">${brl(v.valor)}<small class="pub">público ${brl(v.valorPublico ?? v.valor)}</small></span>
         ${v.desfeita ? '<span class="dica">desfeita</span>' : `<button class="btn pequeno" data-desfazer="${v.id}">Desfazer</button>`}
       </li>`).join('') : '<li class="vazio">Nenhuma venda hoje. Toque em <b>＋ Nova venda</b> ou envie pelo WhatsApp.</li>';
@@ -436,7 +439,7 @@
         <tr class="${v.desfeita ? 'desfeita' : ''} ${novas.has(v.id) ? 'nova' : ''}">
           <td class="num">${hora(v.criadaEm)}</td><td>${esc(v.colportor)}</td><td>${esc(v.produto)}</td>
           <td class="num">${v.qtd}</td><td>${esc(v.pagamento)}</td><td class="num">${brl(v.valor)}</td><td class="num">${brl(v.valorPublico ?? v.valor)}</td>
-          <td>${v.origem === 'whatsapp' ? 'WhatsApp' : 'App'}${v.correcoes ? ' · corrigida' : ''}</td>
+          <td>${v.origem === 'whatsapp' ? 'WhatsApp' : 'App'}${v.lancadaPor ? ` · por ${esc(lancadoPor(v.lancadaPor))}` : ''}${v.correcoes ? ' · corrigida' : ''}</td>
           <td>${v.desfeita ? '<span class="dica">desfeita</span>' : ''}</td>
         </tr>`).join('')}</tbody>` : '<tbody><tr><td class="vazio">Nenhuma venda hoje ainda.</td></tr></tbody>';
   }
