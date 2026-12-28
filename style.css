@@ -770,7 +770,7 @@ body.sem-acesso #aba-cadastro .col-dir, body.sem-acesso .btn-menu#btnMenu { disp
 .msg-historico:empty { display: none; }
 
 /* Colportor: só a aba dele e o ranking geral */
-body.so-colportor .menu-itens [data-aba]:not([data-aba="colportor"]):not([data-aba="relatorio"]):not([data-aba="ranking"]) { display: none; }
+body.so-colportor .menu-itens [data-aba]:not([data-aba="colportor"]):not([data-aba="relatorio"]):not([data-aba="pedidos"]):not([data-aba="ranking"]) { display: none; }
 #listaRanking li.sou-eu { outline: 2px solid var(--brand-2); border-radius: 10px; }
 
 /* Cadastro em telas */
@@ -1091,3 +1091,11 @@ dialog:not([open]) { display: none; }
 .seletor-visao { max-width: 420px; }
 .seletor-visao select { font-size: 15px; font-weight: 800; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-2);
   background: linear-gradient(135deg, var(--brand-2), var(--card) 80%); box-shadow: var(--brilho); }
+
+/* Relatório: orações, literatura gratuita e estudos bíblicos */
+.missao { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.missao span { flex: 1 1 150px; display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 12px; font-size: 13px;
+  color: var(--muted); background: var(--c-teal-bg); border: 1px solid var(--line); }
+.missao span:nth-child(2) { background: var(--c-roxo-bg); }
+.missao span:nth-child(3) { background: var(--c-azul-bg); }
+.missao b { color: var(--text); font-size: 16px; }

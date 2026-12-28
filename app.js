@@ -197,6 +197,7 @@
     const tem = r && (r.horas > 0 || r.ofertas > 0);
     f.horas.value = tem ? String(r.horas).replace('.', ',') : '';
     f.ofertas.value = tem ? r.ofertas : '';
+    for (const k of ['oracoes', 'literatura', 'estudos']) f[k].value = tem && r[k] ? r[k] : '';
     diaColp = `${c.id}:${dia}`;
   }
   let periodoVida = 'semana';
@@ -210,6 +211,10 @@
       return `<div class="bd${v ? '' : ' zero'}${x.dia === S.hoje ? ' hoje' : ''}" title="${rotDia(x.dia)}: ${brl(v)} · ${x.vendas} venda(s) · ${x.ofertas} ofertas"><em>${v ? brl0(v).replace('R$', '').trim() : ''}</em><i style="height:${Math.max(2, (v / max) * 100)}%"></i><small>${rotDia(x.dia)}</small></div>`;
     }).join('');
   }
+  // "1 venda a cada 3 ofertas" e a conversão em %
+  const porVenda = (p) => (p.ofertasPorVenda ? `1 a cada ${n1(p.ofertasPorVenda)}` : '—');
+  const convTxt = (p) => (p.conversao != null && p.ofertasPorVenda ? `conversão <b>${pct1(p.conversao)}</b> · ` : '');
+  const missao = (p) => `<span>🙏 <b>${p.oracoes || 0}</b> orações</span><span>📚 <b>${p.literatura || 0}</b> literaturas gratuitas</span><span>📖 <b>${p.estudos || 0}</b> estudos bíblicos</span>`;
   function renderMeuDia(c) {
     const d = c.desempenho;
     if (!d) { $('#cardDia').hidden = true; return; }
@@ -221,9 +226,10 @@
     $('#vidaTiles').innerHTML = [
       tile('verde', '💰', `Vendido ${rot}`, brl(p.valor), `${p.vendas} venda(s) · público <b>${brl(p.valorPublico)}</b>`),
       tile('azul', '📈', 'Média por dia', brl(p.valorPorDia), compara(p.valorPorDia, m?.valorPorDia, brl) || `${p.diasTrabalhados} dia(s) trabalhado(s)`),
-      tile('laranja', '🎯', 'Conversão', pct1(p.conversao), `${n1(p.ofertasPorDia)} ofertas/dia · ${n1(p.horas)} h${compara(p.conversao, m?.conversao, pct1)}`),
+      tile('laranja', '🎯', 'Ofertas por venda', porVenda(p), `${convTxt(p)}${n1(p.ofertasPorDia)} ofertas/dia · ${n1(p.horas)} h${m?.ofertasPorVenda ? ` · equipe <b>${n1(m.ofertasPorVenda)}</b>` : ''}`),
       tile('rosa', '🧾', 'Ticket médio', brl(p.ticketMedio), compara(p.vendas ? p.ticketMedio : null, m?.ticketMedio, brl) || 'por venda, ao público'),
     ].join('');
+    $('#vidaMissao').innerHTML = missao(p);
     barrasDias($('#vidaBarras'), d.semanaDias);
     // lançamento manual (o normal é pelo WhatsApp)
     const f = $('#formDia');
@@ -249,7 +255,7 @@
     const btn = f.querySelector('button');
     btn.disabled = true;
     try {
-      await post(`/api/colportores/${colportorId}/dia`, { dia: f.dia.value, horas: f.horas.value, ofertas: f.ofertas.value });
+      await post(`/api/colportores/${colportorId}/dia`, { dia: f.dia.value, horas: f.horas.value, ofertas: f.ofertas.value, oracoes: f.oracoes.value, literatura: f.literatura.value, estudos: f.estudos.value });
       toast(`📋 Relatório de ${rotDia(f.dia.value).toLowerCase()} salvo.`);
       document.activeElement?.blur();
     } catch (err) { toast(err.message); }
@@ -301,22 +307,23 @@
     $('#kpisDesempenho').innerHTML = [
       tile('verde', '💰', `Vendido ${rot}`, brl(e.valor), `valor de compra · público <b>${brl(e.valorPublico)}</b> · ${e.vendas} vendas`),
       tile('roxo', '👤', 'Média por colportor', brl(e.valor / nC), `por dia trabalhado <b>${brl(e.valorPorDia)}</b>`),
-      tile('laranja', '🎯', 'Conversão', pct1(e.conversao), `${n1(e.ofertasPorDia)} ofertas/dia · ${n1(e.ofertasPorHora)} por hora`),
+      tile('laranja', '🎯', 'Ofertas por venda', porVenda(e), `${convTxt(e)}${n1(e.ofertasPorDia)} ofertas/dia · ${n1(e.ofertasPorHora)} por hora`),
       tile('rosa', '🧾', 'Ticket médio', brl(e.ticketMedio), 'por venda, ao público'),
     ].join('');
     const cls = (v, ref) => (v == null || ref == null ? '' : v >= ref ? 'val-bom' : 'val-ruim');
     const linhas = S.colportores.map((c) => ({ c, p: c.desempenho?.[periodoDsp] })).filter((x) => x.p)
       .sort((a, b) => b.p.valor - a.p.valor || b.p.ofertas - a.p.ofertas);
     const maxV = Math.max(1, ...linhas.map((x) => x.p.valor));
-    $('#tabDesempenho').innerHTML = linhas.length ? `<thead><tr><th>Colportor</th><th class="num">Vendido (compra)</th><th class="num">Por dia</th><th class="num">Conversão</th><th class="num">Ticket</th></tr></thead>
+    $('#tabDesempenho').innerHTML = linhas.length ? `<thead><tr><th>Colportor</th><th class="num">Vendido (compra)</th><th class="num">Por dia</th><th class="num">Ofertas p/ venda</th><th class="num">Ticket</th></tr></thead>
       <tbody>${linhas.map(({ c, p }, i) => `<tr data-cor="${CORES[i % CORES.length]}">
         <td><button class="link nome-c" data-ver-colp="${c.id}" style="color:var(--text)"><span class="av">${esc(iniciaisDe(c.nome))}</span><span>${esc(c.nome)}${periodoDsp === 'hoje' && !c.desempenho.relatoHoje ? ' <span class="chip bad">sem relato</span>' : ''}<br><span class="dica">${esc(c.segmento || '')}</span></span></button></td>
         <td class="num"><b>${brl(p.valor)}</b><div class="mini-barra"><i style="width:${(p.valor / maxV) * 100}%"></i></div></td>
         <td class="num ${cls(p.valorPorDia, e.valorPorDia)}">${brl(p.valorPorDia)}</td>
-        <td class="num ${cls(p.conversao, e.conversao)}">${pct1(p.conversao)}</td>
+        <td class="num ${cls(p.conversao, e.conversao)}">${p.ofertasPorVenda ? `1 a cada ${n1(p.ofertasPorVenda)}<br><small class="dica">${pct1(p.conversao)}</small>` : '—'}</td>
         <td class="num ${cls(p.vendas ? p.ticketMedio : null, e.ticketMedio)}">${brl(p.ticketMedio)}</td></tr>`).join('')}</tbody>
 `
       : '<tbody><tr><td class="vazio">Nenhum colportor ainda.</td></tr></tbody>';
+    $('#equipeMissao').innerHTML = missao(e);
     barrasDias($('#barrasSemanaEquipe'), D.semanaDias);
   }
   $('#tabDesempenho').addEventListener('click', (ev) => {

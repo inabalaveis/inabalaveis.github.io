@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=6d38e3b582" />
+  <link rel="stylesheet" href="style.css?v=41b97f7792" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* iPhones mais antigos (iOS < 15.4): recursos que o app usa */
     (function () {
@@ -189,15 +189,19 @@
           </div>
         </div>
         <div id="vidaTiles" class="tiles"></div>
+        <div id="vidaMissao" class="missao"></div>
         <div class="secao-titulo">📊 Dia a dia da semana <span class="dica" style="font-weight:600">· vendido (compra)</span></div>
         <div class="barras-dia" id="vidaBarras"></div>
         <details class="lancar-manual" id="detManual">
           <summary class="dica">✍️ Lançar horas e ofertas manualmente <span id="diaStatus" class="chip"></span></summary>
-          <p class="dica">O normal é relatar pelo WhatsApp: mande ao bot <b>8h 25 ofertas</b>. Use aqui só para corrigir um dia.</p>
+          <p class="dica">O normal é relatar pelo WhatsApp: mande ao bot <b>8h 25 ofertas 10 orações 5 literaturas 2 estudos</b>. Use aqui só para corrigir um dia.</p>
           <form id="formDia" class="form-linha">
             <label class="campo-meta">Dia<select name="dia" id="diaSel"></select></label>
             <label class="campo-meta">Horas trabalhadas<input name="horas" inputmode="decimal" placeholder="ex.: 8" required /></label>
             <label class="campo-meta">Ofertas feitas<input name="ofertas" inputmode="numeric" placeholder="ex.: 25" required /></label>
+            <label class="campo-meta">🙏 Orações<input name="oracoes" inputmode="numeric" placeholder="ex.: 10" /></label>
+            <label class="campo-meta">📚 Literatura gratuita<input name="literatura" inputmode="numeric" placeholder="ex.: 5" /></label>
+            <label class="campo-meta">📖 Estudos bíblicos<input name="estudos" inputmode="numeric" placeholder="ex.: 2" /></label>
             <button class="btn primario">Salvar</button>
           </form>
         </details>
@@ -211,6 +215,7 @@
           </div>
         </div>
         <div id="kpisDesempenho" class="tiles"></div>
+        <div id="equipeMissao" class="missao"></div>
         <div class="secao-titulo">🧑‍🤝‍🧑 Por colportor <span class="dica" style="font-weight:600">· toque no nome para abrir · <span class="val-ruim">vermelho</span> = abaixo da média</span></div>
         <div class="tabela-wrap"><table id="tabDesempenho" class="tab-cores"></table></div>
         <div class="secao-titulo">📅 Equipe dia a dia (semana)</div>
@@ -714,7 +719,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=2ca02bba83"></script>
+  <script src="app.js?v=dd3e5c1393"></script>
   <script src="painel.js?v=a985805941"></script>
 </body>
 </html>
