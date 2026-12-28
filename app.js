@@ -933,7 +933,7 @@
     const c = S.colportores.find((x) => x.id === colportorId);
     $('#dlgColportor').textContent = c ? `${c.nome} · ${c.regiao}` : '';
     const grupos = {};
-    for (const p of S.produtos) (grupos[p.grupo || 'Produtos'] = grupos[p.grupo || 'Produtos'] || []).push(p);
+    for (const p of S.produtos.filter((x) => !x.indisponivel)) (grupos[p.grupo || 'Produtos'] = grupos[p.grupo || 'Produtos'] || []).push(p);
     const ordem = Object.keys(grupos).sort((a, b) => (b === 'Livros') - (a === 'Livros'));   // livros primeiro
     $('#fProduto').innerHTML = ordem.map((g) => `<optgroup label="${esc(g)}">${grupos[g].map((p) =>
       `<option value="${p.id}">${esc(p.nomeCurto || p.nome)} — ${brl(p.preco)}${p.precoPublico && p.precoPublico !== p.preco ? ` (público ${brl(p.precoPublico)})` : ''}</option>`).join('')}</optgroup>`).join('');
@@ -1117,7 +1117,7 @@
   const dlgPedido = $('#dlgPedido');
   function opcoesProdutos() {
     const grupos = {};
-    for (const p of S.produtos) (grupos[p.grupo || 'Produtos'] = grupos[p.grupo || 'Produtos'] || []).push(p);
+    for (const p of S.produtos.filter((x) => !x.indisponivel)) (grupos[p.grupo || 'Produtos'] = grupos[p.grupo || 'Produtos'] || []).push(p);
     return Object.keys(grupos).sort((a, b) => (b === 'Livros') - (a === 'Livros')).map((g) => `<optgroup label="${esc(g)}">${grupos[g].map((p) => `<option value="${p.id}">${esc(p.nomeCurto || p.nome)} — ${brl(p.preco)}</option>`).join('')}</optgroup>`).join('');
   }
   function linhaItem() {
@@ -2536,7 +2536,7 @@
   function vendaFicticia() {
     if (!S?.demo || !S.colportores?.length) return;
     const c = S.colportores[Math.floor(Math.random() * S.colportores.length)];
-    const pesos = S.produtos.map((p) => (p.grupo === 'Livros' ? 6 : p.grupo === 'Assinaturas e revistas' ? 3 : 1));
+    const pesos = S.produtos.map((p) => (p.indisponivel ? 0 : p.grupo === 'Livros' ? 6 : p.grupo === 'Assinaturas e revistas' ? 3 : 1));
     let x = Math.random() * pesos.reduce((a, b) => a + b, 0);
     const p = S.produtos.find((_, i) => (x -= pesos[i]) <= 0) || S.produtos[0];
     const pag = ['pix', 'pix', 'pix', 'dinheiro', 'credito', 'debito'][Math.floor(Math.random() * 6)];
