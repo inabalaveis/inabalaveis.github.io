@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=6c125e06f1" />
+  <link rel="stylesheet" href="style.css?v=6d38e3b582" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* iPhones mais antigos (iOS < 15.4): recursos que o app usa */
     (function () {
@@ -174,14 +174,14 @@
     <!-- Relatório diário: horas e ofertas (colportor) e desempenho da equipe (liderança) -->
     <section id="aba-relatorio" class="aba">
       <div class="barra" id="barraRel">
-        <label class="seletor">Colportor
+        <label class="seletor seletor-visao">Ver relatório de
           <select id="selColpRel"></select>
         </label>
       </div>
       <div class="cartao" id="cardDia">
         <div class="vida-topo">
           <div class="av-g" id="vidaAv"></div>
-          <div style="flex:1;min-width:180px"><h2 id="vidaNome">—</h2><small id="vidaSub"></small> <button class="link" id="vidaTrocar" type="button">· trocar colportor ↓</button></div>
+          <div style="flex:1;min-width:180px"><h2 id="vidaNome">—</h2><small id="vidaSub"></small></div>
           <div class="segmentado colorido" id="segVida">
             <button data-p="hoje">Hoje</button>
             <button data-p="semana" class="ativo">Semana</button>
@@ -203,7 +203,7 @@
         </details>
       </div>
       <div class="cartao" id="cardDesempenho">
-        <div class="cartao-topo"><h2>👥 Equipe — médias</h2>
+        <div class="cartao-topo"><h2>👥 Equipe inteira</h2>
           <div class="segmentado colorido" id="segDesempenho">
             <button data-p="hoje">Hoje</button>
             <button data-p="semana" class="ativo">Semana</button>
@@ -211,7 +211,7 @@
           </div>
         </div>
         <div id="kpisDesempenho" class="tiles"></div>
-        <div class="secao-titulo">🧑‍🤝‍🧑 A vida de cada colportor <span class="dica" style="font-weight:600">· toque no nome para ver o detalhe · <span class="val-ruim">vermelho</span> = abaixo da média da equipe</span></div>
+        <div class="secao-titulo">🧑‍🤝‍🧑 Por colportor <span class="dica" style="font-weight:600">· toque no nome para abrir · <span class="val-ruim">vermelho</span> = abaixo da média</span></div>
         <div class="tabela-wrap"><table id="tabDesempenho" class="tab-cores"></table></div>
         <div class="secao-titulo">📅 Equipe dia a dia (semana)</div>
         <div class="barras-dia" id="barrasSemanaEquipe"></div>
@@ -714,7 +714,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=0391aa9c2d"></script>
+  <script src="app.js?v=2ca02bba83"></script>
   <script src="painel.js?v=a985805941"></script>
 </body>
 </html>

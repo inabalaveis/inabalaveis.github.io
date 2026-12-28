@@ -1085,3 +1085,9 @@ dialog:not([open]) { display: none; }
 
 .alvo-rodape { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--muted); }
 .alvo-rodape b { color: var(--text); }
+
+/* Relatório: seletor de visão (gestão) */
+#barraRel { margin-bottom: 12px; }
+.seletor-visao { max-width: 420px; }
+.seletor-visao select { font-size: 15px; font-weight: 800; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-2);
+  background: linear-gradient(135deg, var(--brand-2), var(--card) 80%); box-shadow: var(--brilho); }

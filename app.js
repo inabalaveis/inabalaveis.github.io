@@ -221,9 +221,7 @@
     $('#vidaTiles').innerHTML = [
       tile('verde', '💰', `Vendido ${rot}`, brl(p.valor), `${p.vendas} venda(s) · público <b>${brl(p.valorPublico)}</b>`),
       tile('azul', '📈', 'Média por dia', brl(p.valorPorDia), compara(p.valorPorDia, m?.valorPorDia, brl) || `${p.diasTrabalhados} dia(s) trabalhado(s)`),
-      tile('teal', '🗣️', 'Ofertas por dia', n1(p.ofertasPorDia), compara(p.ofertasPorDia, m?.ofertasPorDia, n1) || `${p.ofertas} ofertas ${rot}`),
-      tile('roxo', '⏱️', 'Horas', `${n1(p.horas)} h`, `${n1(p.ofertasPorHora)} ofertas por hora`),
-      tile('laranja', '🎯', 'Conversão', pct1(p.conversao), compara(p.conversao, m?.conversao, pct1) || 'vendas ÷ ofertas'),
+      tile('laranja', '🎯', 'Conversão', pct1(p.conversao), `${n1(p.ofertasPorDia)} ofertas/dia · ${n1(p.horas)} h${compara(p.conversao, m?.conversao, pct1)}`),
       tile('rosa', '🧾', 'Ticket médio', brl(p.ticketMedio), compara(p.vendas ? p.ticketMedio : null, m?.ticketMedio, brl) || 'por venda, ao público'),
     ].join('');
     barrasDias($('#vidaBarras'), d.semanaDias);
@@ -242,9 +240,7 @@
   }
   $('#segVida').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    periodoVida = b.dataset.p;
-    $$('#segVida button').forEach((x) => x.classList.toggle('ativo', x === b));
-    const c = S?.colportores.find((x) => x.id === colportorId); if (c) renderMeuDia(c);
+    mudarPeriodoRel(b.dataset.p);
   };
   $('#formDia').dia.onchange = () => { const c = S?.colportores.find((x) => x.id === colportorId); if (c) preencherDia(c, $('#formDia').dia.value); };
   $('#formDia').onsubmit = async (e) => {
@@ -260,30 +256,41 @@
     finally { btn.disabled = false; }
   };
 
+  // Relatório: o colportor vê só o dele; a gestão escolhe "Equipe (geral)" ou um colportor — uma visão por vez
+  let visaoRel = store.get('visaoRel') || 'geral';
   function renderRelatorio() {
     const sel = $('#selColpRel');
-    const opts = [...S.colportores].sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    const gestaoVe = !soColportor() && Boolean(S.desempenho);
+    const opts = '<option value="geral">👥 Equipe (geral)</option>' + [...S.colportores].sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => `<option value="${c.id}">👤 ${esc(c.nome)}</option>`).join('');
     if (sel.dataset.k !== opts) { sel.innerHTML = opts; sel.dataset.k = opts; }
-    $('#barraRel').hidden = true; // gestão escolhe tocando no nome na tabela da equipe
+    $('#barraRel').hidden = !gestaoVe;
     $('#rotMenuRel').textContent = soColportor() ? 'Meu desempenho' : 'Relatório';
     TITULOS.relatorio = soColportor() ? 'Meu desempenho' : 'Relatório diário';
     if (aba === 'relatorio') $('#tituloPagina').textContent = TITULOS.relatorio;
-    $('#vidaTrocar').hidden = soColportor();
-    sel.value = colportorId;
-    const c = S.colportores.find((x) => x.id === colportorId);
-    $('#cardDia').hidden = !c;
-    if (c) renderMeuDia(c);
+    if (gestaoVe && visaoRel !== 'geral' && !S.colportores.some((x) => x.id === visaoRel)) visaoRel = 'geral';
+    const geral = gestaoVe && visaoRel === 'geral';
+    sel.value = gestaoVe ? visaoRel : colportorId;
+    const c = S.colportores.find((x) => x.id === (gestaoVe && !geral ? visaoRel : colportorId));
+    $('#cardDia').hidden = geral || !c;
+    if (!geral && c) renderMeuDia(c);
     renderDesempenho();
+    $('#cardDesempenho').hidden = !geral;
   }
-  $('#vidaTrocar').onclick = () => $('#tabDesempenho').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  $('#selColpRel').onchange = (e) => { colportorId = e.target.value; store.set('colportor', colportorId); render(); };
+  const verRelatorioDe = (v) => {
+    visaoRel = v; store.set('visaoRel', v);
+    if (v !== 'geral') { colportorId = v; store.set('colportor', v); }
+    render();
+  };
+  $('#selColpRel').onchange = (e) => verRelatorioDe(e.target.value);
 
   let periodoDsp = 'semana';
-  $$('#segDesempenho button').forEach((b) => (b.onclick = () => {
-    periodoDsp = b.dataset.p;
-    $$('#segDesempenho button').forEach((x) => x.classList.toggle('ativo', x === b));
-    renderDesempenho();
-  }));
+  // Hoje · Semana · Campanha valem para as duas visões (equipe e colportor)
+  function mudarPeriodoRel(p) {
+    periodoVida = p; periodoDsp = p;
+    $$('#segVida button, #segDesempenho button').forEach((x) => x.classList.toggle('ativo', x.dataset.p === p));
+    if (S) renderRelatorio();
+  }
+  $$('#segDesempenho button').forEach((b) => (b.onclick = () => mudarPeriodoRel(b.dataset.p)));
   function renderDesempenho() {
     const D = S.desempenho;
     $('#cardDesempenho').hidden = !D;
@@ -293,33 +300,29 @@
     const nC = S.colportores.length || 1;
     $('#kpisDesempenho').innerHTML = [
       tile('verde', '💰', `Vendido ${rot}`, brl(e.valor), `valor de compra · público <b>${brl(e.valorPublico)}</b> · ${e.vendas} vendas`),
-      tile('roxo', '👤', 'Média por colportor', brl(e.valor / nC), `${n1(e.vendas / nC)} vendas · ${n1(e.ofertasPorColportor)} ofertas por colportor`),
-      tile('azul', '📈', 'Média por dia trabalhado', brl(e.valorPorDia), `${e.diasTrabalhados} dia(s) trabalhado(s) somando todos`),
-      tile('teal', '🗣️', 'Ofertas por dia', n1(e.ofertasPorDia), `${e.ofertas} ofertas · ${n1(e.ofertasPorHora)} por hora`),
-      tile('laranja', '🎯', 'Conversão', pct1(e.conversao), 'vendas ÷ ofertas'),
+      tile('roxo', '👤', 'Média por colportor', brl(e.valor / nC), `por dia trabalhado <b>${brl(e.valorPorDia)}</b>`),
+      tile('laranja', '🎯', 'Conversão', pct1(e.conversao), `${n1(e.ofertasPorDia)} ofertas/dia · ${n1(e.ofertasPorHora)} por hora`),
       tile('rosa', '🧾', 'Ticket médio', brl(e.ticketMedio), 'por venda, ao público'),
     ].join('');
     const cls = (v, ref) => (v == null || ref == null ? '' : v >= ref ? 'val-bom' : 'val-ruim');
     const linhas = S.colportores.map((c) => ({ c, p: c.desempenho?.[periodoDsp] })).filter((x) => x.p)
       .sort((a, b) => b.p.valor - a.p.valor || b.p.ofertas - a.p.ofertas);
     const maxV = Math.max(1, ...linhas.map((x) => x.p.valor));
-    $('#tabDesempenho').innerHTML = linhas.length ? `<thead><tr><th>Colportor</th><th class="num">Vendido (compra)</th><th class="num">Por dia</th><th class="num">Ofertas/dia</th><th class="num">Conversão</th><th class="num">Ticket</th><th class="num">Dias · horas</th></tr></thead>
+    $('#tabDesempenho').innerHTML = linhas.length ? `<thead><tr><th>Colportor</th><th class="num">Vendido (compra)</th><th class="num">Por dia</th><th class="num">Conversão</th><th class="num">Ticket</th></tr></thead>
       <tbody>${linhas.map(({ c, p }, i) => `<tr data-cor="${CORES[i % CORES.length]}">
         <td><button class="link nome-c" data-ver-colp="${c.id}" style="color:var(--text)"><span class="av">${esc(iniciaisDe(c.nome))}</span><span>${esc(c.nome)}${periodoDsp === 'hoje' && !c.desempenho.relatoHoje ? ' <span class="chip bad">sem relato</span>' : ''}<br><span class="dica">${esc(c.segmento || '')}</span></span></button></td>
         <td class="num"><b>${brl(p.valor)}</b><div class="mini-barra"><i style="width:${(p.valor / maxV) * 100}%"></i></div></td>
         <td class="num ${cls(p.valorPorDia, e.valorPorDia)}">${brl(p.valorPorDia)}</td>
-        <td class="num ${cls(p.ofertasPorDia, e.ofertasPorDia)}">${n1(p.ofertasPorDia)}</td>
         <td class="num ${cls(p.conversao, e.conversao)}">${pct1(p.conversao)}</td>
-        <td class="num ${cls(p.vendas ? p.ticketMedio : null, e.ticketMedio)}">${brl(p.ticketMedio)}</td>
-        <td class="num">${p.diasTrabalhados} · ${n1(p.horas)} h</td></tr>`).join('')}</tbody>
+        <td class="num ${cls(p.vendas ? p.ticketMedio : null, e.ticketMedio)}">${brl(p.ticketMedio)}</td></tr>`).join('')}</tbody>
 `
       : '<tbody><tr><td class="vazio">Nenhum colportor ainda.</td></tr></tbody>';
     barrasDias($('#barrasSemanaEquipe'), D.semanaDias);
   }
   $('#tabDesempenho').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-ver-colp]'); if (!b) return;
-    colportorId = b.dataset.verColp; store.set('colportor', colportorId); render();
-    $('#cardDia').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    verRelatorioDe(b.dataset.verColp);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   function renderMinhasAssist(c) {
