@@ -175,7 +175,7 @@
     return { total, relataram, semRelato: total - relataram };
   }
   function chipRelato(c) {
-    if (c.hoje.vendas > 0) return `<span class="chip ok">Relatou ${c.hoje.vendas} venda(s) hoje</span>`;
+    if (c.hoje.vendas > 0) return '<span class="chip ok">✓ Relatou hoje</span>';
     if (lembreteDe(c)) return `<span class="chip bad">Sem relato · lembrete ${hora(lembreteDe(c))}</span>`;
     return '<span class="chip">Ainda sem vendas hoje · lembrete às 21h</span>';
   }
@@ -312,7 +312,7 @@
         <td class="num ${cls(p.conversao, e.conversao)}">${pct1(p.conversao)}</td>
         <td class="num ${cls(p.vendas ? p.ticketMedio : null, e.ticketMedio)}">${brl(p.ticketMedio)}</td>
         <td class="num">${p.diasTrabalhados} · ${n1(p.horas)} h</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Média da equipe</td><td class="num">${brl(e.valor / nC)}</td><td class="num">${brl(e.valorPorDia)}</td><td class="num">${n1(e.ofertasPorDia)}</td><td class="num">${pct1(e.conversao)}</td><td class="num">${brl(e.ticketMedio)}</td><td class="num">${n1(e.diasTrabalhados / nC)} · ${n1(e.horas / nC)} h</td></tr></tfoot>`
+`
       : '<tbody><tr><td class="vazio">Nenhum colportor ainda.</td></tr></tbody>';
     barrasDias($('#barrasSemanaEquipe'), D.semanaDias);
   }
@@ -369,7 +369,7 @@
     kpis($('#kpisColportor'), [
       ['Hoje', brl(c.hoje.valor), `valor de compra · ${c.hoje.vendas} venda(s) · público ${brl(c.hoje.valorPublico)}`, { cor: 'azul', ico: '☀️' }],
       ['Posição na campanha', posC?.valorPublico ? `${posC.pos}º de ${total}` : '—', pos?.valorPublico ? `${pos.pos}º no pódio de hoje${pos.pos <= 3 ? ' 🏆' : ''}` : 'hoje ainda sem pódio', { cor: 'laranja', ico: '🏆' }],
-      ['Campanha', brl(c.campanha.valor), `valor de compra · ${c.campanha.vendas} vendas${c.campanha.credito ? ` · ＋${brl(c.campanha.credito)} acima da tabela` : ''}`, { cor: 'verde', ico: '💰' }],
+      ...(c.meta?.definida ? [] : [['Campanha', brl(c.campanha.valor), `valor de compra · ${c.campanha.vendas} vendas${c.campanha.credito ? ` · ＋${brl(c.campanha.credito)} acima da tabela` : ''}`, { cor: 'verde', ico: '💰' }]]),
     ]);
     renderMetaPessoal(c);
     renderSaldo(c);
@@ -440,7 +440,7 @@
         </div>
         <div class="tiles">
           ${tile('azul', '🎯', 'Meta', brl(m.valor), `${m.tipo === 'bolsa' ? 'bolsa do curso' : 'meta própria'}`)}
-          ${tile('verde', '💰', 'Realizado', brl(m.realizado), `público <b>${brl(m.realizadoPublico)}</b>`)}
+          ${tile('verde', '💰', 'Realizado', brl(m.realizado), `público <b>${brl(m.realizadoPublico)}</b> · ${c.campanha?.vendas ?? 0} vendas`)}
           ${tile(m.falta ? 'laranja' : 'verde', m.falta ? '⏳' : '🏁', 'Falta', m.falta ? brl(m.falta) : 'Meta batida 🎉')}
           ${m.ate
             ? tile('roxo', '📅', 'Colporto até', dataBr(m.ate), m.encerrou ? 'período encerrado' : `<b>${m.diasRestantes}</b> dia${m.diasRestantes === 1 ? '' : 's'} de trabalho (sem sábados)`)
@@ -478,12 +478,8 @@
   let diaRelatos = null; // dia escolhido na Gestão (hoje, ontem ou outro)
   function renderGestao() {
     renderMensagem();
-    const f = relatos();
-    kpis($('#kpisGestao'), [
-      ['Vendido hoje', brl(S.kpis.valorHoje), `valor de compra · público ${brl(S.kpis.valorHojePublico)} · ${S.kpis.vendasHoje} vendas`, { ico: '☀️' }],
-      ['Relataram hoje', `${f.relataram}/${f.total}`, `${f.semRelato} ainda sem vendas`, { ico: '✅' }],
-      ['Meta da equipe', pct(S.meta.pct), `esperado hoje ${pct(S.meta.esperadoPct)} · projeção ${pct(S.meta.projecaoPct)}`, { ico: '🎯' }],
-    ]);
+    // vendido hoje, relatos e meta já estão no Painel e no título dos Relatos: sem cartões repetidos aqui
+    $('#kpisGestao').hidden = true;
 
     // ----- relatos de um dia (hoje, ontem ou outro dos últimos 21) -----
     const dias = Object.keys(S.relatosDias || {}).sort().reverse();
@@ -673,7 +669,7 @@
       </div>`).join('') : '<p class="vazio" style="grid-column:1/-1">O pódio aparece quando houver colportores cadastrados.</p>';
 
     const max = Math.max(bolsa ? 1 : 0.01, ...rk.map(principal));
-    $('#listaRanking').innerHTML = rk.map((r) => {
+    $('#listaRanking').innerHTML = rk.filter((r) => !(r.pos <= 3 && temValor(r))).map((r) => {
       const detalhe = S.soColportor
         ? (bolsa ? (r.pct != null ? 'da própria meta' : 'ainda não definiu a meta') : `${r.segmento ? `${esc(r.segmento)} · ` : ''}${r.vendas} vendas`)
         : bolsa
@@ -740,8 +736,6 @@
     $('#barraProj').style.width = `${Math.min(100, m.projecaoPct * 100)}%`;
     $('#legendaMeta').innerHTML = `
       <span>Realizado <b>${brl(m.realizado)}</b> colportor (${pct(m.pct)}) · ${brl(m.realizadoPublico)} público</span>
-      <span>Projeção no ritmo atual <b>${brl0(m.projecao)}</b> (${pct(m.projecaoPct)})</span>
-      <span>Dia <b>${m.diasDecorridos}</b> de ${m.diasTotais}</span>
       ${m.origemMeta === 'fixa' ? `<span>Soma das metas dos colportores <b>${m.somaMetas ? brl0(m.somaMetas) : '—'}</b>${m.somaMetas ? ` (${pct(m.pctSoma)} · ${nCol})` : ' (nenhum colportor definiu ainda)'}</span>` : ''}`;
     const atinge = m.projecao >= m.metaValor;
     const dif = m.pct - m.esperadoPct;
@@ -992,11 +986,8 @@
     $('#saldoHero').innerHTML = `
       <div class="sh-rot">✨ Meu lucro na campanha</div>
       <div class="sh-val">${brl(f.lucro)}</div>
-      <div class="sh-sub">recebido − compra − dízimo de 10%</div>
-      <div class="hero-chips">
-        <span>💵 Recebido <b>${brl(f.recebido)}</b></span>
-        ${f.aReceber ? `<span class="ch-laranja">📅 A receber <b>${brl(f.aReceber)}</b></span><span>🔮 Lucro previsto <b>${brl(f.lucroPrevisto)}</b></span>` : '<span>📅 Nada a receber no campo</span>'}
-      </div>`;
+      <div class="sh-sub">já descontados a compra e o dízimo de 10% (<b>${brl(f.dizimo)}</b>)</div>
+      ${f.aReceber ? `<div class="hero-chips"><span class="ch-laranja">📅 A receber no campo <b>${brl(f.aReceber)}</b></span><span>🔮 Lucro previsto <b>${brl(f.lucroPrevisto)}</b></span></div>` : ''}`;
     // para onde vai o dinheiro das vendas: compra (SELS) · dízimo · lucro · a receber
     const total = f.recebido + f.aReceber;
     const parte = (v) => (total > 0 ? Math.max(0, (v / total) * 100) : 0);
@@ -1005,15 +996,14 @@
         <i class="fx-compra" style="width:${parte(f.compra)}%"></i><i class="fx-dizimo" style="width:${parte(f.dizimo)}%"></i><i class="fx-lucro" style="width:${parte(Math.max(0, f.lucro))}%"></i><i class="fx-receber" style="width:${parte(f.aReceber)}%"></i>
       </div>
       <div class="fluxo-leg">
-        <span><i style="background:var(--c-azul)"></i>Compra <b>${brl(f.compra)}</b></span>
-        <span><i style="background:var(--c-roxo)"></i>Dízimo <b>${brl(f.dizimo)}</b></span>
-        <span><i style="background:var(--c-verde)"></i>Lucro <b>${brl(f.lucro)}</b></span>
-        ${f.aReceber ? `<span><i style="background:var(--c-laranja)"></i>A receber <b>${brl(f.aReceber)}</b></span>` : ''}
-      </div>` : '<p class="dica">Quando você registrar vendas, aparece aqui para onde vai cada real: compra, dízimo e lucro.</p>';
+        <span><i style="background:var(--c-azul)"></i>Compra (SELS)</span>
+        <span><i style="background:var(--c-roxo)"></i>Dízimo</span>
+        <span><i style="background:var(--c-verde)"></i>Lucro</span>
+        ${f.aReceber ? `<span><i style="background:var(--c-laranja)"></i>A receber</span>` : ''}
+      </div>` : '';
+    // compra e recebido já aparecem em "Minha meta" e no destaque acima: aqui só o que é novo
     $('#saldoTiles').innerHTML = [
-      tile('azul', '🛒', 'Compra · meta', brl(f.compra), 'só isto conta para a meta'),
-      tile('roxo', '🙏', 'Dízimo 10%', brl(f.dizimo), `depósito SELS <b>${brl(f.deposito)}</b>`),
-      tile('teal', '💵', 'Recebido', brl(f.recebido), `à vista ${brl(f.aVista)}${f.entradas ? ` · entradas ${brl(f.entradas)}` : ''}${f.recebimentos ? ` · depois ${brl(f.recebimentos)}` : ''}`),
+      tile('roxo', '🏦', 'Depósito no SELS', brl(f.deposito), 'compra + dízimo de 10%'),
       tile('rosa', '📦', 'Pedidos', `${f.pedidos.qtd}`, f.pedidos.qtd ? `<b>${brl(f.pedidos.compra)}</b> de compra · fora da meta` : 'nenhum pedido aberto'),
     ].join('');
     $('#saldoContas').innerHTML = f.contas?.length ? `<div class="contas-lista"><div class="contas-titulo">📅 A receber no campo · ${f.contas.length} cliente${f.contas.length === 1 ? '' : 's'}</div>${f.contas.map((s) => `
@@ -1080,7 +1070,7 @@
       <div class="hero-topo"><span>🔮 Projeção de compra · pedidos abertos</span><span class="hero-hora">${gestao ? 'todos os colportores' : 'só você vê os seus'}</span></div>
       <div class="ph-linha"><div><div class="hero-valor">${brl(compra)}</div><div class="hero-sub">ao público ${brl(publico)} · não conta para a meta até a entrega</div></div>
         <button id="btnNovoPedido" class="btn" type="button" ${meu ? '' : 'disabled'}>＋ Novo pedido</button></div>
-      <div class="hero-chips"><span>📦 ${lista.length} pedido${lista.length === 1 ? '' : 's'}</span><span>🗓️ ${semana.length} nos próximos 7 dias</span>${atrasados ? `<span class="desce">⚠️ ${atrasados} atrasado${atrasados === 1 ? '' : 's'}</span>` : ''}</div>`;
+      <div class="hero-chips"><span>📦 ${lista.length} pedido${lista.length === 1 ? '' : 's'}</span></div>`;
     $('#btnNovoPedido').onclick = abrirNovoPedido;
     const hojeN = lista.filter((p) => p.entrega === S.hoje).length;
     kpis($('#kpisPedidos'), [

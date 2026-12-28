@@ -999,7 +999,9 @@ dialog:not([open]) { display: none; }
 .saldo-hero::after { content: ""; position: absolute; right: -50px; bottom: -90px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.3), transparent 65%); }
 .saldo-hero .sh-rot { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
 .saldo-hero .sh-val { font-size: clamp(30px, 8vw, 42px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
-.saldo-hero .sh-sub { font-size: 13px; opacity: .92; }
+.saldo-hero .sh-sub { font-size: 13px; opacity: .95; line-height: 1.5; }
+.saldo-hero .sh-sub b { font-weight: 800; white-space: nowrap; }
+.saldo-hero .hero-chips { margin-top: 12px; }
 .saldo-hero .hero-chips span b { font-weight: 800; }
 .saldo-hero .hero-chips .ch-laranja { background: rgba(245, 158, 11, 0.45); }
 

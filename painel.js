@@ -122,7 +122,6 @@
     $('#pHeroChips').innerHTML = [
       `<span>🧾 ${k.vendasHoje} vendas</span>`,
       `<span>📦 ${k.itensHoje} itens</span>`,
-      `<span>👥 ${k.ativosHoje}/${S.colportores.length} ativos</span>`,
       delta != null ? `<span class="${delta >= 0 ? 'sobe' : 'desce'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(delta * 100))}% vs ontem</span>` : '',
     ].join('');
 
