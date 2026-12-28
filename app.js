@@ -997,7 +997,7 @@
       <div class="sh-rot">✨ Meu lucro na campanha</div>
       <div class="sh-val">${brl(f.lucro)}</div>
       <div class="sh-sub">já descontados a compra e o dízimo de 10% (<b>${brl(f.dizimo)}</b>)</div>
-      ${f.aReceber ? `<div class="hero-chips"><span class="ch-laranja">📅 A receber no campo <b>${brl(f.aReceber)}</b></span><span>🔮 Lucro previsto <b>${brl(f.lucroPrevisto)}</b></span></div>` : ''}`;
+      ${f.aReceber || c.campanha?.credito ? `<div class="hero-chips">${c.campanha?.credito ? `<span class="ch-credito">${c.campanha.credito > 0 ? '⬆️ Crédito acima da tabela' : '⬇️ Abaixo da tabela'} <b>${c.campanha.credito > 0 ? '＋' : '−'}${brl(Math.abs(c.campanha.credito))}</b> · já no lucro, fora da meta</span>` : ''}${f.aReceber ? `<span class="ch-laranja">📅 A receber no campo <b>${brl(f.aReceber)}</b></span><span>🔮 Lucro previsto <b>${brl(f.lucroPrevisto)}</b></span>` : ''}</div>` : ''}`;
     // para onde vai o dinheiro das vendas: compra (SELS) · dízimo · lucro · a receber
     const total = f.recebido + f.aReceber;
     const parte = (v) => (total > 0 ? Math.max(0, (v / total) * 100) : 0);

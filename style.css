@@ -1004,6 +1004,7 @@ dialog:not([open]) { display: none; }
 .saldo-hero .hero-chips { margin-top: 12px; }
 .saldo-hero .hero-chips span b { font-weight: 800; }
 .saldo-hero .hero-chips .ch-laranja { background: rgba(245, 158, 11, 0.45); }
+.saldo-hero .hero-chips .ch-credito { background: rgba(255, 255, 255, 0.28); }
 
 /* Para onde vai o dinheiro: barra segmentada */
 .fluxo { margin: 0 0 14px; }
