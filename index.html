@@ -16,8 +16,24 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=b067fceb1b" />
+  <link rel="stylesheet" href="style.css?v=1ab03c1077" />
   <script src="config.js?v=0dadf98cb4"></script>
+  <script>/* iPhones mais antigos (iOS < 15.4): recursos que o app usa */
+    (function () {
+      function at(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return n < 0 || n >= this.length ? undefined : this[n]; }
+      if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value: at, writable: true, configurable: true });
+      if (!String.prototype.at) Object.defineProperty(String.prototype, 'at', { value: at, writable: true, configurable: true });
+      if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) {
+        var P = (typeof HTMLDialogElement !== 'undefined' ? HTMLDialogElement : HTMLElement).prototype;
+        P.showModal = function () { this.setAttribute('open', ''); this.classList.add('dlg-sem-suporte'); };
+        if (!P.close) P.close = function () { this.removeAttribute('open'); this.classList.remove('dlg-sem-suporte'); this.dispatchEvent(new Event('close')); };
+        document.addEventListener('submit', function (e) { // <form method="dialog"> fecha a janela em vez de recarregar
+          var f = e.target; var d = f.getAttribute && f.getAttribute('method') === 'dialog' && f.closest('dialog');
+          if (d) { e.preventDefault(); d.close(); }
+        }, true);
+      }
+    })();
+  </script>
   <script>/* tema claro é o padrão; o escuro só se a pessoa escolher */ (function () { var t = null; try { t = localStorage.getItem('tema'); } catch (e) {} if (t !== 'escuro') document.documentElement.dataset.tema = 'claro'; })();</script>
 </head>
 <body>
@@ -608,7 +624,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=9dabd209bb"></script>
+  <script src="app.js?v=2f64589c8d"></script>
   <script src="painel.js?v=a3166408d8"></script>
 </body>
 </html>

@@ -828,3 +828,7 @@ tr.destaque td { font-weight: 700; }
 .premio { display: flex; gap: 10px; align-items: center; background: var(--f2); border-radius: 12px; padding: 8px; font-size: 13px; }
 .premio img, .premio-sem-foto { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; cursor: zoom-in; }
 .premio-sem-foto { display: grid; place-items: center; font-size: 28px; background: var(--line-2); cursor: default; }
+
+/* iPhones sem <dialog>: o diálogo vira uma janela fixa */
+dialog:not([open]) { display: none; }
+.dlg-sem-suporte { position: fixed; inset: 10% 4% auto; z-index: 1000; display: block; max-height: 80vh; overflow: auto; box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); }

@@ -804,7 +804,7 @@
     const c = S.colportores.find((x) => x.id === colportorId);
     $('#dlgColportor').textContent = c ? `${c.nome} · ${c.regiao}` : '';
     const grupos = {};
-    for (const p of S.produtos) (grupos[p.grupo || 'Produtos'] ??= []).push(p);
+    for (const p of S.produtos) (grupos[p.grupo || 'Produtos'] = grupos[p.grupo || 'Produtos'] || []).push(p);
     const ordem = Object.keys(grupos).sort((a, b) => (b === 'Livros') - (a === 'Livros'));   // livros primeiro
     $('#fProduto').innerHTML = ordem.map((g) => `<optgroup label="${esc(g)}">${grupos[g].map((p) =>
       `<option value="${p.id}">${esc(p.nomeCurto || p.nome)} — ${brl(p.preco)}${p.precoPublico && p.precoPublico !== p.preco ? ` (público ${brl(p.precoPublico)})` : ''}</option>`).join('')}</optgroup>`).join('');
@@ -962,7 +962,7 @@
   async function carregarOpcoes() {
     if (opcoes) return opcoes;
     try { const r = await chamar('/api/opcoes-cadastro'); if (r.ok) opcoes = await r.json(); } catch { /* segue sem a lista */ }
-    opcoes ??= { cursos: [], locais: [], campanha: {}, hoje: '' };
+    if (opcoes == null) opcoes = { cursos: [], locais: [], campanha: {}, hoje: '' };
     $('#listaCursos').innerHTML = [...new Set(opcoes.cursos.map((c) => c.nome))].map((n) => `<option value="${esc(n)}">`).join('');
     $('#listaFaculdades').innerHTML = [...new Set(opcoes.cursos.map((c) => c.faculdade).filter(Boolean))].map((n) => `<option value="${esc(n)}">`).join('');
     return opcoes;
@@ -1760,7 +1760,7 @@
 
   function renderEscala() {
     if (!S) return;
-    escSemana ??= S.semanaAtual;
+    if (escSemana == null) escSemana = S.semanaAtual;
     const ls = lideresOrd();
     const meuLider = eu?.gestor?.perfil === 'lider' ? eu.gestor.id : null;
     if (escLiderSel === null || (escLiderSel !== 'todos' && !ls.some((l) => l.id === escLiderSel))) escLiderSel = meuLider || 'todos';
