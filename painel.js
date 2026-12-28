@@ -126,28 +126,14 @@
     ].join('');
 
     renderAlvo(S.meta);
-    // quem já relatou vendas hoje (não existe fechamento; lembrete às 21h)
-    const total = S.colportores.length;
-    const relataram = S.colportores.filter((c) => c.hoje.vendas > 0).length;
-    anel($('#pAnelFech'), total ? relataram / total : 0, 'fech');
-    $('#pFechTxt').textContent = `${relataram}/${total}`;
-    $('#pFechSub').textContent = total ? `${total - relataram} sem vendas ainda · lembrete às 21h` : 'sem colportores';
+    // relatos ficam na Gestão e o pódio no Ranking: o Painel é só o resumo
 
 
-    // pódio do dia
-    const top = S.rankingHoje.filter((r) => r.valorPublico > 0).slice(0, 3);
-    const med = ['🥇', '🥈', '🥉'];
-    $('#pPodio').innerHTML = top.length ? top.map((r, i) => `
-      <div class="mp p${i + 1}">
-        <div class="avatar">${esc(iniciais(r.nome))}<span>${med[i]}</span></div>
-        <b>${esc(r.nome.split(' ')[0])}</b><small>${brl0(r.valorPublico)}</small>
-      </div>`).join('') : '<p class="vazio">O pódio aparece com as primeiras vendas do dia.</p>';
 
     // feed ao vivo
     const ids = new Set(P.ultimas.map((v) => v.id));
     const novos = vistos ? new Set([...ids].filter((id) => !vistos.has(id))) : new Set();
     vistos = ids;
-    $('#pFeedQtd').textContent = `${k.vendasHoje} hoje`;
     $('#pFeed').innerHTML = P.ultimas.length ? P.ultimas.slice(0, 7).map((v) => `
       <li class="${novos.has(v.id) ? 'entrou' : ''}">
         <div class="avatar pequeno">${esc(iniciais(v.colportor))}</div>
@@ -168,7 +154,6 @@
   // ---------- Nosso alvo: meta da equipe (valor de compra), dias, média por colportor e como estamos ----------
   const dataBr = (d) => (d ? d.split('-').reverse().join('/') : '');
   const pctTxt = (v) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
-  const tile = (cor, ico, rot, val, sub = '') => `<div class="tile" data-cor="${cor}"><div class="t-rot">${ico} ${esc(rot)}</div><div class="t-val">${val}</div>${sub ? `<div class="t-sub">${sub}</div>` : ''}</div>`;
   function renderAlvo(m) {
     const el = $('#pAlvo');
     if (!m || !m.metaValor) { el.innerHTML = '<p class="vazio">A meta da equipe aparece aqui quando estiver definida.</p>'; return; }
@@ -187,12 +172,7 @@
         <div class="marca" style="left:${Math.min(100, m.esperadoPct * 100)}%"><span>esperado hoje ${pctTxt(m.esperadoPct)}</span></div>
         <span class="pct-dentro">${pctTxt(m.pct)}</span>
       </div>
-      <div class="tiles" style="margin-top:14px">
-        ${tile('azul', '📅', 'Dias de campanha', `${m.diasDecorridos} <small style="font-size:13px;color:var(--muted)">de ${m.diasTotais}</small>`, `faltam <b>${m.diasRestantes}</b> dias de trabalho (sem sábados)`)}
-        ${tile('roxo', '👥', 'Média por colportor', brl0(m.mediaPorColportor), `meta por colportor <b>${brl0(m.metaPorColportor)}</b> · ${m.colportores} colportores`)}
-        ${tile('teal', '⚡', 'Ritmo da equipe', `${brl0(m.ritmoDiario)}<small style="font-size:13px;color:var(--muted)">/dia</small>`, `projeção <b>${brl0(m.projecao)}</b> (${pctTxt(m.projecaoPct)})`)}
-        ${tile(falta ? 'laranja' : 'verde', falta ? '📌' : '🏁', falta ? 'Para bater a meta' : 'Meta batida!', falta ? `${brl0(m.necessarioPorDia)}<small style="font-size:13px;color:var(--muted)">/dia</small>` : '🎉', falta ? `faltam <b>${brl0(falta)}</b> · <b>${brl0(m.necessarioPorColportorDia)}</b> por colportor/dia` : '')}
-      </div>`;
+      <div class="alvo-rodape"><span>${falta ? `faltam <b>${brl0(falta)}</b> · dia ${m.diasDecorridos} de ${m.diasTotais}` : '🏁 Meta batida! 🎉'}</span><button class="link" data-ir="meta">ver ritmo e projeção →</button></div>`;
   }
 
   let ultimo = null;

@@ -1082,3 +1082,6 @@ dialog:not([open]) { display: none; }
 .ped-item button { padding: 6px; }
 .total-dlg { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--f2); border: 1px solid var(--line); font-size: 15px; }
 .total-dlg b { font-size: 18px; }
+
+.alvo-rodape { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.alvo-rodape b { color: var(--text); }
