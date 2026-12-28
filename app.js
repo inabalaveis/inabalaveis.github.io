@@ -257,13 +257,18 @@
     const sel = $('#selColpRel');
     const opts = [...S.colportores].sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
     if (sel.dataset.k !== opts) { sel.innerHTML = opts; sel.dataset.k = opts; }
-    $('#barraRel').hidden = soColportor() || !S.colportores.length;
+    $('#barraRel').hidden = true; // gestão escolhe tocando no nome na tabela da equipe
+    $('#rotMenuRel').textContent = soColportor() ? 'Meu desempenho' : 'Relatório';
+    TITULOS.relatorio = soColportor() ? 'Meu desempenho' : 'Relatório diário';
+    if (aba === 'relatorio') $('#tituloPagina').textContent = TITULOS.relatorio;
+    $('#vidaTrocar').hidden = soColportor();
     sel.value = colportorId;
     const c = S.colportores.find((x) => x.id === colportorId);
     $('#cardDia').hidden = !c;
     if (c) renderMeuDia(c);
     renderDesempenho();
   }
+  $('#vidaTrocar').onclick = () => $('#tabDesempenho').scrollIntoView({ behavior: 'smooth', block: 'start' });
   $('#selColpRel').onchange = (e) => { colportorId = e.target.value; store.set('colportor', colportorId); render(); };
 
   let periodoDsp = 'semana';
@@ -335,6 +340,8 @@
     const c = S.colportores.find((x) => x.id === colportorId);
     $('#btnNovaVenda').disabled = !c;
     renderMinhasAssist(c);
+    // simulador do bot: só para a gestão testar (o colportor usa o WhatsApp de verdade)
+    $('#cardChat').hidden = Boolean(eu?.colportor);
     $('#cardMeta').hidden = !c;
     $('#chatForm').querySelector('button').disabled = !c;
     if (!c) {
@@ -356,8 +363,6 @@
       ['Hoje', brl(c.hoje.valor), `valor de compra · ${c.hoje.vendas} venda(s) · público ${brl(c.hoje.valorPublico)}`, { cor: 'azul', ico: '☀️' }],
       ['Posição na campanha', posC?.valorPublico ? `${posC.pos}º de ${total}` : '—', pos?.valorPublico ? `${pos.pos}º no pódio de hoje${pos.pos <= 3 ? ' 🏆' : ''}` : 'hoje ainda sem pódio', { cor: 'laranja', ico: '🏆' }],
       ['Campanha', brl(c.campanha.valor), `valor de compra · ${c.campanha.vendas} vendas${c.campanha.credito ? ` · ＋${brl(c.campanha.credito)} acima da tabela` : ''}`, { cor: 'verde', ico: '💰' }],
-      ['Média por dia', dc ? brl(dc.valorPorDia) : '—', dc ? `${dc.diasTrabalhados} dia(s) trabalhado(s)${vsEquipe(dc.valorPorDia, me?.valorPorDia, brl)}` : '', { cor: 'roxo', ico: '📈' }],
-      ['Ofertas por dia', dc ? n1(dc.ofertasPorDia) : '—', dc ? `conversão ${pct1(dc.conversao)}${vsEquipe(dc.ofertasPorDia, me?.ofertasPorDia, n1)}` : 'relate pelo WhatsApp: 8h 25 ofertas', { cor: 'teal', ico: '🗣️' }],
     ]);
     renderMetaPessoal(c);
     $('#fechColportor').outerHTML = `<span id="fechColportor">${chipRelato(c)}</span>`;

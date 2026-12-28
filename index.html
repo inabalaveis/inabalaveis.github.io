@@ -69,7 +69,7 @@
     <nav class="menu-itens">
       <button data-aba="painel"><span class="mi">📊</span>Painel</button>
       <button data-aba="colportor"><span class="mi">📚</span>Colportor</button>
-      <button data-aba="relatorio"><span class="mi">📋</span>Relatório</button>
+      <button data-aba="relatorio"><span class="mi">📋</span><span id="rotMenuRel">Relatório</span></button>
       <button data-aba="ranking"><span class="mi">🏆</span>Ranking</button>
       <button data-aba="lideres"><span class="mi">👥</span>Líderes</button>
       <button data-aba="gestao"><span class="mi">📋</span>Gestão</button>
@@ -157,11 +157,11 @@
           <div class="cartao-topo"><h2>Vendas de hoje</h2><span id="fechColportor" class="chip"></span></div>
           <ul id="listaVendasColportor" class="lista-vendas"></ul>
         </div>
-        <div class="cartao chat">
-          <div class="cartao-topo">
-            <h2>WhatsApp do bot</h2>
-            <span class="dica">simulador</span>
-          </div>
+        <details class="cartao chat" id="cardChat">
+          <summary class="cartao-topo" style="cursor:pointer">
+            <h2>🧪 Simulador do WhatsApp</h2>
+            <span class="dica">para testar o bot · toque para abrir</span>
+          </summary>
           <div id="chatMsgs" class="chat-msgs"></div>
           <div id="chatBotoes" class="chat-botoes"></div>
           <form id="chatForm" class="chat-form">
@@ -169,7 +169,7 @@
             <button class="btn primario">Enviar</button>
           </form>
           <button id="btnReenviar" class="link" type="button" disabled>↻ Reenviar a última mensagem (teste de duplicidade)</button>
-        </div>
+        </details>
       </div>
     </section>
 
@@ -183,7 +183,7 @@
       <div class="cartao" id="cardDia">
         <div class="vida-topo">
           <div class="av-g" id="vidaAv"></div>
-          <div style="flex:1;min-width:180px"><h2 id="vidaNome">—</h2><small id="vidaSub"></small></div>
+          <div style="flex:1;min-width:180px"><h2 id="vidaNome">—</h2><small id="vidaSub"></small> <button class="link" id="vidaTrocar" type="button">· trocar colportor ↓</button></div>
           <div class="segmentado colorido" id="segVida">
             <button data-p="hoje">Hoje</button>
             <button data-p="semana" class="ativo">Semana</button>
@@ -632,7 +632,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=ae211423ed"></script>
+  <script src="app.js?v=40e37913da"></script>
   <script src="painel.js?v=0f92dcaeb0"></script>
 </body>
 </html>
