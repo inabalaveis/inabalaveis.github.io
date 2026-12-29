@@ -1276,8 +1276,7 @@
     if (card.hidden) return;
     const sel = $('#msgDestino');
     const atual = sel.value;
-    const lideres = (S.gestores || []).filter((g) => g.perfil === 'lider');
-    const opcoes = '<option value="todos">Todos os colportores</option>' + lideres.map((g) => `<option value="${esc(g.id)}">Grupo de ${esc(g.nome)}</option>`).join('');
+    const opcoes = '<option value="todos">Todos os colportores</option>'; // os líderes saem com todos: não há grupos
     if (sel.innerHTML !== opcoes) { sel.innerHTML = opcoes; sel.value = [...sel.options].some((o) => o.value === atual) ? atual : 'todos'; }
     if (!$('#msgSugestoes').children.length) {
       $('#msgSugestoes').innerHTML = SUGESTOES_MSG.map((s, i) => `<button type="button" class="chip" data-i="${i}">${esc(s.slice(0, 38))}…</button>`).join('');
@@ -1547,7 +1546,6 @@
         <button class="btn primario" data-ir="mapa" style="margin-top:10px">🗓️ Abrir a minha escala</button>`;
       return;
     }
-    const opcoesLider = '<option value="">Sem líder</option>' + (S ? S.gestores.filter((g) => g.perfil === 'lider').map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('') : '');
     const pend = cadastros.filter((c) => c.status === 'pendente');
     const recus = cadastros.filter((c) => c.status === 'recusado');
     el.innerHTML = (pend.length ? pend.map((c) => `
@@ -1555,7 +1553,6 @@
         <div class="linha"><b>${esc(c.nome)}</b><span class="chip">${PERFIS[c.perfil]}</span></div>
         <span class="dica">${esc(c.email)} · ${esc(c.telefoneFmt)} · ${esc(c.cidade)}${c.curso ? ` · ${esc(c.curso)}` : ''}${c.faculdade ? ` (${esc(c.faculdade)})` : ''}${c.segmento ? ` · ${esc(c.segmento)}` : ''}${c.meta ? ` · meta: ${c.meta.tipo === 'bolsa' ? 'bolsa do curso' : `R$ ${esc(c.meta.metaValor)}`}${c.meta.ate ? `, até ${dataBr(c.meta.ate)}` : ''}` : ''}</span>
         <span class="dica">${c.apelido ? `Apelido: ${esc(c.apelido)} · ` : ''}Pedido em ${new Date(c.criadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
-        ${c.perfil === 'colportor' ? `<label class="dica" style="display:flex;gap:6px;align-items:center">Grupo do líder <select data-lider-para="${c.id}" style="padding:6px 8px;font-size:13px">${opcoesLider}</select></label>` : ''}
         <div class="acoes-pend">
           <button class="btn primario pequeno" data-aprovar="${c.id}">Aprovar</button>
           <button class="btn pequeno perigo" data-recusar="${c.id}">Recusar</button>
@@ -1572,8 +1569,7 @@
   async function decidir(id, acao, btn) {
     btn.disabled = true;
     try {
-      const liderId = document.querySelector(`[data-lider-para="${id}"]`)?.value || undefined;
-      await post(`/api/cadastros/${id}/${acao}`, { liderId });
+      await post(`/api/cadastros/${id}/${acao}`, {});
       const c = cadastros.find((x) => x.id === id);
       toast(acao === 'aprovar' ? `✅ ${c?.nome} aprovado(a) e avisado(a).` : `Cadastro de ${c?.nome} recusado.`);
       carregarCadastros();
@@ -1796,9 +1792,9 @@
     const ehDir = Boolean(eu?.diretor);
     const nomeLider = (id) => lids.find((l) => l.id === id)?.nome;
     $('#listaEquipe').innerHTML = pessoas.length ? pessoas.map((p) => `
-      <li><div><b>${esc(p.nome)}</b><small>${esc(p.regiao || '')}${p.curso ? ` · ${esc(p.curso)}` : ''}${p.faculdade ? ` · ${esc(p.faculdade)}` : ''}${p.segmento ? ` · ${esc(p.segmento)}` : ''}${p.perfil === 'colportor' && !ehDir ? ` · ${p.liderId ? `líder ${esc(nomeLider(p.liderId) || '')}` : 'sem líder'}` : ''}</small>
+      <li><div><b>${esc(p.nome)}</b><small>${esc(p.regiao || '')}${p.curso ? ` · ${esc(p.curso)}` : ''}${p.faculdade ? ` · ${esc(p.faculdade)}` : ''}${p.segmento ? ` · ${esc(p.segmento)}` : ''}</small>
         ${p.perfil === 'colportor' && ehDir && S.locais.some((l) => l.tipo !== 'sede') ? `<select data-local-colp="${p.id}" style="margin-top:6px;padding:6px 8px;font-size:13px"><option value="">Local…</option>${S.locais.filter((l) => l.tipo !== 'sede').map((l) => `<option value="${l.id}" ${p.localId === l.id ? 'selected' : ''}>📍 ${esc(l.rotulo)}</option>`).join('')}</select>` : ''}
-        ${p.perfil === 'colportor' && ehDir && lids.length ? `<select data-grupo="${p.id}" style="margin-top:6px;padding:6px 8px;font-size:13px"><option value="">Sem líder</option>${lids.map((l) => `<option value="${l.id}" ${p.liderId === l.id ? 'selected' : ''}>Líder ${esc(l.nome)}</option>`).join('')}</select>` : ''}</div>
+</div>
         ${ehDir && p.id !== eu?.diretor?.id
           ? `<select class="sel-perfil" data-perfil-de="${p.id}" data-nome="${esc(p.nome)}" data-atual="${p.perfil}" title="Corrigir o perfil">${Object.entries(PERFIS).map(([k, v]) => `<option value="${k}" ${p.perfil === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`
           : `<span class="chip${p.perfil === 'diretor' ? ' ok' : p.perfil === 'lider' ? ' warn' : ''}"${p.perfil === 'lider' ? ` style="background:${corLider(p.id)};color:#fff"` : ''}>${PERFIS[p.perfil]}</span>`}</li>`).join('')
@@ -1870,7 +1866,7 @@
     </svg>`;
   }
   function iconeBoneco(c, destaque) {
-    const cor = corLider(c.liderId);
+    const cor = 'var(--l0)'; // sem grupos: os líderes saem com todos
     // vários colportores no mesmo local ficam lado a lado
     const mesmos = S.colportores.filter((x) => x.localId && x.localId === c.localId);
     const i = Math.max(0, mesmos.findIndex((x) => x.id === c.id));
@@ -1888,8 +1884,8 @@
     const naRota = new Set(rota ? rota.pernas.map((p) => p.colportorId) : []);
     const lider = (id) => S.gestores.find((g) => g.id === id);
     for (const c of S.colportores) {
-      const k = `${c.liderId}|${c.nome}|${naRota.has(c.id)}|${document.documentElement.dataset.tema || ''}`;
-      const html = `<b>${esc(c.nome)}</b><br>${esc(c.regiao)}${c.liderId ? `<br>Líder: ${esc(lider(c.liderId)?.nome || '')}` : ''}<br>Hoje: ${brl(c.hoje.valorPublico)} ao público (${c.hoje.vendas} vendas)<br>Campanha: ${brl0(c.campanha.valorPublico)}`;
+      const k = `${c.nome}|${naRota.has(c.id)}|${document.documentElement.dataset.tema || ''}`;
+      const html = `<b>${esc(c.nome)}</b><br>${esc(c.regiao)}<br>Hoje: ${brl(c.hoje.valorPublico)} ao público (${c.hoje.vendas} vendas)<br>Campanha: ${brl0(c.campanha.valorPublico)}`;
       if (!marcadores[c.id]) marcadores[c.id] = L.marker([c.lat, c.lng], { icon: iconeBoneco(c, naRota.has(c.id)), riseOnHover: true }).addTo(mapa);
       else if (chaveIcone[c.id] !== k) marcadores[c.id].setIcon(iconeBoneco(c, naRota.has(c.id)));
       chaveIcone[c.id] = k;
@@ -1909,7 +1905,7 @@
     }
     const ls = lideresOrd();
     $('#mapaLegenda').innerHTML = (ls.length
-      ? ls.map((l) => `<span><i style="background:${corLider(l.id)}"></i>${esc(l.nome)}</span>`).join('') + (S.colportores.some((c) => !c.liderId) ? '<span><i style="background:var(--l0)"></i>Sem líder</span>' : '')
+      ? ls.map((l) => `<span><i style="background:${corLider(l.id)}"></i>${esc(l.nome)}</span>`).join('')
       : '') + '<span>🎒 colportor · 🏠 sede · 📍 local</span>';
   }
 
@@ -2185,9 +2181,13 @@
     const hojeK = S.hoje;
     if (!escDiaSel || !dias.includes(escDiaSel)) escDiaSel = dias.includes(hojeK) ? hojeK : (dias.find((d) => S.escala.some((v) => v.liderId === lid && v.dia === d)) || dias[1]);
     const editar = podeEditar(lid);
-    const grupo = S.colportores.filter((c) => c.liderId === lid);
-    const outros = S.colportores.filter((c) => c.liderId !== lid);
-    const opcoesColp = `<option value="">Colportor…</option>${grupo.length ? `<optgroup label="Do grupo">${grupo.map((c) => `<option value="${c.id}">${esc(c.nome)} — ${esc(c.regiao)}</option>`).join('')}</optgroup>` : ''}${outros.length ? `<optgroup label="Outros">${outros.map((c) => `<option value="${c.id}">${esc(c.nome)} — ${esc(c.regiao)}</option>`).join('')}</optgroup>` : ''}`;
+    // Os líderes saem com todos: primeiro quem está há mais tempo sem assistência (prioridade)
+    const ultimaAssist = {};
+    for (const v of S.escala) if (v.status === 'realizada' && v.dia <= hojeK && (!ultimaAssist[v.colportorId] || v.dia > ultimaAssist[v.colportorId])) ultimaAssist[v.colportorId] = v.dia;
+    const diasSem = (c) => (ultimaAssist[c.id] ? Math.round((Date.parse(`${hojeK}T12:00:00Z`) - Date.parse(`${ultimaAssist[c.id]}T12:00:00Z`)) / 864e5) : Infinity);
+    const prioridade = S.colportores.slice().sort((a, b) => diasSem(b) - diasSem(a) || a.nome.localeCompare(b.nome));
+    const rotUlt = (c) => { const d = diasSem(c); return d === Infinity ? 'sem assistência ainda' : d === 0 ? 'assistência hoje' : `última há ${d} dia${d === 1 ? '' : 's'}`; };
+    const opcoesColp = `<option value="">Colportor… (prioridade: há mais tempo sem assistência)</option>${prioridade.map((c) => `<option value="${c.id}">${diasSem(c) >= 7 ? '⚠️ ' : ''}${esc(c.nome)} — ${rotUlt(c)}</option>`).join('')}`;
     el.innerHTML = `<div class="dias-escala">${dias.map((d, i) => {
       const r = roteiro(lid, d);
       const PAR = [['--c-azul', '--c-indigo'], ['--c-teal', '--c-azul'], ['--c-verde', '--c-teal'], ['--c-roxo', '--c-rosa'], ['--c-laranja', '--c-rosa'], ['--c-indigo', '--c-roxo']][i];
@@ -2312,7 +2312,7 @@
       <article class="cartao lider-card" style="--cor:${cor}">
         <header class="lider-topo">
           <div class="avatar">${esc(l.nome.split(' ').filter(Boolean).slice(0, 1).concat(l.nome.split(' ').filter(Boolean).slice(-1)).map((x) => x[0]).join(''))}</div>
-          <div><b>${esc(l.nome)}</b><small>${l.colportores} colportor${l.colportores === 1 ? '' : 'es'}${l.regiao ? ` · ${esc(l.regiao)}` : ''}</small></div>
+          <div><b>${esc(l.nome)}</b><small>Líder${l.regiao ? ` · ${esc(l.regiao)}` : ''} · sai com todos os colportores</small></div>
         </header>
 
         <section class="lm-hero${bateu ? ' bateu' : ''}">
@@ -2335,14 +2335,13 @@
         </section>
 
         <div class="lider-grade">
-          <div><span>👥 Grupo na campanha</span><b>${brl0(l.campanha.valorPublico)}</b><small>ao público · ${brl0(l.campanha.valor)} compra</small></div>
-          <div><span>☀️ Hoje</span><b>${brl0(l.hoje.valorPublico)}</b><small>${l.hoje.vendas} venda${l.hoje.vendas === 1 ? '' : 's'}</small></div>
-          <div><span>📅 Semana</span><b>${brl0(l.semana.valorPublico)}</b><small>${l.semana.vendas} venda${l.semana.vendas === 1 ? '' : 's'}</small></div>
+          <div><span>📅 Nesta semana</span><b>${brl0(l.semanaAssist?.valor || 0)}</b><small>nas assistências · ${l.semanaAssist?.feitas || 0} feita${(l.semanaAssist?.feitas || 0) === 1 ? '' : 's'}</small></div>
           <div><span>🗓️ Escala da semana</span><b>${l.assist.realizadas}/${l.assist.planejadas}</b><small>feitas${km ? ` · ${fmtKm(km)}` : ''}</small></div>
+          <div><span>☀️ Hoje</span>${l.hojeAssist?.length ? `<b class="lg-nomes">${l.hojeAssist.map((x) => esc(nomeSobrenome(x.colportor))).join(', ')}</b><small>${l.hojeAssist.map((x) => `${esc(x.turno)}${x.status === 'realizada' ? ' ✓' : ''}`).join(' · ')}</small>` : '<b>—</b><small>sem assistência marcada</small>'}</div>
+          <div><span>🏆 Melhor assistência</span>${l.melhor ? `<b>${brl0(l.melhor.valor)}</b><small>${esc(nomeSobrenome(l.melhor.colportor))} · ${rotDia(l.melhor.dia)}</small>` : '<b>—</b><small>ainda sem vendas</small>'}</div>
         </div>
-        ${l.pctMeta != null ? `<div class="lider-grupo-meta"><div class="lgm-txt"><span>Meta do grupo</span><b>${(l.pctMeta * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</b><small>de ${brl0(l.metaGrupo)}</small></div><div class="barra-mini"><div style="width:${Math.min(100, l.pctMeta * 100)}%;background:${cor}"></div></div></div>` : ''}
       </article>`;
-    }).join('') : '<div class="cartao"><p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro (perfil Líder) e o Diretor liga cada colportor ao seu líder.</p></div>';
+    }).join('') : '<div class="cartao"><p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro (perfil Líder).</p></div>';
     if (manter) {
       const f = $(`[data-form-lider="${manter.id}"]`);
       if (f) { f.hidden = false; f.valor.value = manter.valor; if (manter.foco) f.valor.focus(); }
@@ -2385,13 +2384,8 @@
     const optsL = ls.map((l) => `<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('');
     if (f.liderId.dataset.k !== optsL) { const v = f.liderId.value; f.liderId.innerHTML = optsL; f.liderId.dataset.k = optsL; if (v) f.liderId.value = v; }
     if (eLider) f.liderId.value = eu.gestor.id;
-    const lid = f.liderId.value;
-    const grupo = S.colportores.filter((c) => c.liderId === lid);
-    const outros = S.colportores.filter((c) => c.liderId !== lid);
     const op = (c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`;
-    const optsC = '<option value="">Escolha o colportor</option>' + (grupo.length
-      ? `<optgroup label="Grupo do líder">${grupo.map(op).join('')}</optgroup><optgroup label="Outros colportores">${outros.map(op).join('')}</optgroup>`
-      : S.colportores.map(op).join(''));
+    const optsC = '<option value="">Escolha o colportor</option>' + S.colportores.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(op).join('');
     if (f.colportorId.dataset.k !== optsC) { const v = f.colportorId.value; f.colportorId.innerHTML = optsC; f.colportorId.dataset.k = optsC; f.colportorId.value = v; }
     f.dia.max = S.hoje; f.dia.min = S.campanha?.inicio || '';
   }
@@ -2480,7 +2474,7 @@
       g.querySelector('.mira').setAttribute('x1', xi); g.querySelector('.mira').setAttribute('x2', xi);
       g.querySelectorAll('circle').forEach((c) => { const s = series.find((x) => x.id === c.dataset.s); c.setAttribute('cx', xi); c.setAttribute('cy', y(s.serie[i]?.[campo] || 0)); });
       const linhas = series.map((s) => ({ s, v: s.serie[i]?.[campo] || 0 })).sort((a, b) => b.v - a.v);
-      tip.innerHTML = `<b>${new Date(series[0].serie[i].dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</b> <small>${campo === 'acumulado' ? 'acumulado' : 'no dia'} · ao público</small>${linhas.map((l) => `<br><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${corLider(l.s.id)}"></span> ${esc(primeiro(l.s.nome))}: <b>${brl0(l.v)}</b>`).join('')}`;
+      tip.innerHTML = `<b>${new Date(series[0].serie[i].dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</b> <small>${campo === 'acumulado' ? 'acumulado' : 'no dia'} · nas assistências</small>${linhas.map((l) => `<br><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${corLider(l.s.id)}"></span> ${esc(primeiro(l.s.nome))}: <b>${brl0(l.v)}</b>`).join('')}`;
       tip.hidden = false;
       const r = box.getBoundingClientRect();
       const px = (xi / W) * r.width;

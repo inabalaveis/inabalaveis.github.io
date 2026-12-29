@@ -1161,3 +1161,4 @@ dialog:not([open]) { display: none; }
 .assist-passada select, .assist-passada input { font: inherit; font-size: 15px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--text); }
 .ap-remover { color: var(--muted); font-size: 13px; margin-left: 6px; }
 .ap-remover:hover { color: var(--c-vermelho); }
+.lider-card .lider-grade .lg-nomes { font-size: 14px; line-height: 1.3; }
