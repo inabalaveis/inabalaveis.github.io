@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=75135cfe00" />
+  <link rel="stylesheet" href="style.css?v=959aedaddf" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* iPhones mais antigos (iOS < 15.4): recursos que o app usa */
     (function () {
@@ -168,6 +168,11 @@
           </form>
           <button id="btnReenviar" class="link" type="button" disabled>↻ Reenviar a última mensagem (teste de duplicidade)</button>
         </details>
+      </div>
+      <div class="cartao" id="cardHistVendas">
+        <div class="cartao-topo"><h2>🗂️ Histórico de vendas</h2><span class="dica">toque numa venda para corrigir ou apagar</span></div>
+        <div id="histResumo"></div>
+        <div id="histVendas"></div>
       </div>
     </section>
 
@@ -726,7 +731,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=d5900a12cd"></script>
+  <script src="app.js?v=fa040fae41"></script>
   <script src="painel.js?v=172ad0ca26"></script>
 </body>
 </html>

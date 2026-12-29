@@ -1177,3 +1177,49 @@ dialog:not([open]) { display: none; }
 .visita .vt { min-width: 0; flex: 1; }
 .visita .vt .valor-assist { display: grid; grid-template-columns: 1fr; gap: 4px; width: 100%; margin-top: 8px; }
 .visita .vt .valor-assist input { width: 100%; box-sizing: border-box; text-align: left; }
+
+/* Histórico de vendas do colportor: destaque premium + dias recolhidos */
+.hv-hero{position:relative;overflow:hidden;border-radius:18px;padding:16px 18px 12px;color:#fff;background:var(--grad);box-shadow:0 12px 26px rgba(0,120,180,.28);margin:4px 0 14px}
+.hv-hero::after{content:"";position:absolute;right:-60px;top:-70px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.25),transparent 65%);pointer-events:none}
+.hv-hero>*{position:relative;z-index:1}
+.hv-hero-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hv-rot{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;opacity:.92}
+.hv-baixar{font:inherit;font-size:12px;font-weight:800;color:#fff;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);padding:6px 12px;border-radius:999px;cursor:pointer}
+.hv-baixar:hover{background:rgba(255,255,255,.3)}
+.hv-hero-val{font-size:30px;font-weight:900;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.hv-hero-val small{font-size:13px;font-weight:600;opacity:.85;margin-left:8px;letter-spacing:0}
+.hv-hero-sub{font-size:13px;opacity:.9;margin-top:2px}
+.hv-barras{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:12px}
+.hv-barras span{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.hv-barras i{display:block;width:100%;max-width:22px;border-radius:6px 6px 3px 3px;background:rgba(255,255,255,.55)}
+.hv-barras i.zero{background:rgba(255,255,255,.18)}
+.hv-barras .hoje i{background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.hv-barras b{font-size:10px;font-weight:700;opacity:.8}
+.hv-dia{border-radius:14px;margin-bottom:8px;background:var(--f1);overflow:hidden}
+.hv-dia>summary{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;list-style:none;border-left:4px solid var(--grad-a)}
+.hv-dia>summary::-webkit-details-marker{display:none}
+.hv-dia>summary::after{content:'›';font-size:18px;color:var(--muted);transition:transform .2s}
+.hv-dia[open]>summary::after{transform:rotate(90deg)}
+.hv-data{font-weight:800;text-transform:capitalize}
+.hv-data em{font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#fff;background:var(--grad-b);border-radius:999px;padding:2px 7px;margin-left:8px;vertical-align:2px}
+.hv-qtd{font-size:12px;color:var(--muted)}
+.hv-tot{margin-left:auto;font-weight:900;font-variant-numeric:tabular-nums}
+.hv-lista{list-style:none;margin:0;padding:0 8px 8px}
+.hv-item{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 8px;border-radius:12px;cursor:pointer}
+.hv-item+.hv-item{border-top:1px solid rgba(127,127,127,.12)}
+.hv-item:hover,.hv-item.sel{background:color-mix(in srgb,var(--grad-a) 10%,transparent)}
+.hv-ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--grad-a) 14%,transparent);font-size:15px}
+.hv-txt{min-width:0}
+.hv-txt b{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hv-txt small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.hv-val{font-weight:800;font-variant-numeric:tabular-nums}
+.hv-item.desfeita{opacity:.5;cursor:default}
+.hv-item.desfeita .hv-val,.hv-item.desfeita b{text-decoration:line-through}
+.hv-botoes{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.hv-apagar{color:#dc2626}
+.hv-form{list-style:none;padding:10px 8px;border-radius:12px;background:color-mix(in srgb,var(--grad-a) 8%,transparent)}
+.hv-form form{display:grid;grid-template-columns:90px 1fr;gap:8px}
+.hv-form label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.hv-form .hv-prod{grid-column:1/-1}
+.hv-form input,.hv-form select{width:100%;box-sizing:border-box}
+.hv-acoes{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}

@@ -408,6 +408,8 @@
         ${v.desfeita ? '<span class="dica">desfeita</span>' : `<button class="btn pequeno" data-desfazer="${v.id}">Desfazer</button>`}
       </li>`).join('') : '<li class="vazio">Nenhuma venda hoje. Toque em <b>＋ Nova venda</b> ou envie pelo WhatsApp.</li>';
 
+    agendarHistorico(c);
+
     // Chat
     const msgs = (S.conversas[c.id] || []).slice(-60);
     const box = $('#chatMsgs');
@@ -420,6 +422,125 @@
       box.scrollTop = box.scrollHeight;
     }
     $('#chatBotoes').innerHTML = botoesChat.map((b) => `<button class="btn pequeno" data-chat="${esc(b)}">${esc(b)}</button>`).join('');
+  }
+
+  // ---------- Histórico de vendas (ver, corrigir, apagar e baixar) ----------
+  const hist = { cid: null, dados: null, timer: null, aberto: new Set() };
+  let corrigindoVenda = null;
+  const diaHist = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  function agendarHistorico(c) {
+    if (aba !== 'colportor' || !c) return;
+    if (hist.cid !== c.id) { hist.cid = c.id; hist.dados = null; hist.aberto.clear(); corrigindoVenda = null; renderHistorico(); }
+    clearTimeout(hist.timer);
+    hist.timer = setTimeout(() => carregarHistorico(c.id), hist.dados ? 700 : 0);
+  }
+  async function carregarHistorico(cid) {
+    try {
+      const res = await chamar(`/api/vendas?colportorId=${encodeURIComponent(cid)}`);
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.erro || `Erro ${res.status}`);
+      if (cid !== hist.cid) return;
+      hist.dados = j;
+      renderHistorico();
+    } catch (e) { if (!hist.dados) $('#histVendas').innerHTML = `<p class="dica">Não foi possível carregar o histórico: ${esc(e.message)}</p>`; }
+  }
+  function renderHistorico() {
+    const box = $('#histVendas');
+    if (!hist.dados) { $('#histResumo').innerHTML = ''; box.innerHTML = '<p class="dica">Carregando…</p>'; return; }
+    if (corrigindoVenda && box.querySelector('.hv-form')) return; // não apaga o que está sendo digitado
+    const { vendas, total } = hist.dados;
+    // destaque: total da campanha + barrinhas dos últimos 10 dias
+    const porDia = new Map();
+    vendas.filter((v) => !v.desfeita).forEach((v) => porDia.set(v.dia, (porDia.get(v.dia) || 0) + v.valor));
+    const ult = []; for (let i = 9; i >= 0; i--) { const d = new Date(S.hoje + 'T12:00:00'); d.setDate(d.getDate() - i); const k = d.toISOString().slice(0, 10); if (k >= S.campanha.inicio) ult.push(k); }
+    const max = Math.max(1, ...ult.map((k) => porDia.get(k) || 0));
+    $('#histResumo').innerHTML = `<div class="hv-hero">
+      <div class="hv-hero-top"><span class="hv-rot">Campanha até agora</span>${vendas.length ? '<button class="hv-baixar" id="btnBaixarHist" type="button">⬇️ Planilha</button>' : ''}</div>
+      <div class="hv-hero-val">${brl(total.valor)}<small>em compra</small></div>
+      <div class="hv-hero-sub">${total.vendas} venda${total.vendas === 1 ? '' : 's'} · ${total.itens} ite${total.itens === 1 ? 'm' : 'ns'}</div>
+      ${ult.length > 1 ? `<div class="hv-barras">${ult.map((k) => `<span title="${diaHist(k)}: ${brl(porDia.get(k) || 0)}" class="${k === S.hoje ? 'hoje' : ''}"><i style="height:${Math.max(6, Math.round(((porDia.get(k) || 0) / max) * 100))}%" class="${porDia.get(k) ? '' : 'zero'}"></i><b>${k.slice(8, 10)}</b></span>`).join('')}</div>` : ''}
+    </div>`;
+    if (!vendas.length) { box.innerHTML = '<p class="vazio">Nenhuma venda na campanha ainda.</p>'; return; }
+    const dias = [...new Set(vendas.map((v) => v.dia))];
+    if (!hist.aberto.size) hist.aberto.add(dias[0]);
+    box.innerHTML = dias.map((d) => {
+      const vs = vendas.filter((v) => v.dia === d);
+      const at = vs.filter((v) => !v.desfeita);
+      const tot = at.reduce((s, v) => s + v.valor, 0);
+      return `<details class="hv-dia" data-hv-dia="${d}" ${hist.aberto.has(d) ? 'open' : ''}>
+        <summary><span class="hv-data">${diaHist(d)}${d === S.hoje ? '<em>hoje</em>' : ''}</span><span class="hv-qtd">${at.length} venda${at.length === 1 ? '' : 's'}</span><span class="hv-tot">${brl(tot)}</span></summary>
+        <ul class="hv-lista">${vs.map(itemHistorico).join('')}</ul>
+      </details>`;
+    }).join('');
+  }
+  function itemHistorico(v) {
+    const fixa = v.pagamento === PARCELADO || v.pedidoId;
+    if (corrigindoVenda === v.id) {
+      const prods = S.produtos.filter((p) => !p.indisponivel || p.id === v.produtoId);
+      return `<li class="hv-form"><form data-hv-form="${v.id}">
+        <label class="hv-prod">Produto<select name="produtoId">${prods.map((p) => `<option value="${p.id}" ${p.id === v.produtoId ? 'selected' : ''}>${esc(p.nomeCurto || p.nome)} — ${brl(p.preco)}</option>`).join('')}</select></label>
+        <label>Qtd<input name="qtd" type="number" min="1" max="999" value="${v.qtd}" required /></label>
+        <label>Dia<input name="dia" type="date" min="${S.campanha.inicio}" max="${S.hoje}" value="${v.dia}" /></label>
+        <label class="hv-prod">Pagamento<select name="pagamento">${PAGAMENTOS.filter((p) => p !== PARCELADO).map((p) => `<option ${p === v.pagamento ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+        <div class="hv-acoes"><button class="btn pequeno" type="button" data-hv-cancelar>Cancelar</button><button class="btn primario pequeno">Salvar</button></div>
+      </form></li>`;
+    }
+    const sel = hist.sel === v.id && !v.desfeita;
+    return `<li class="hv-item ${v.desfeita ? 'desfeita' : ''} ${sel ? 'sel' : ''}" data-hv-item="${v.id}">
+      <span class="hv-ico">${ICO_PAG[v.pagamento] || '🧾'}</span>
+      <span class="hv-txt"><b>${v.qtd > 1 ? `${v.qtd}× ` : ''}${esc(v.produto)}</b><small>${hora(v.criadaEm)} · ${esc(v.pagamento === PARCELADO ? 'Parcelado' : v.pagamento)}${v.pedidoId ? ' · pedido' : ''}${v.desfeita ? ' · apagada' : v.correcoes ? ' · corrigida' : ''}</small></span>
+      <span class="hv-val">${brl(v.valor)}</span>
+      ${sel ? `<span class="hv-botoes">${fixa ? '<small class="dica">parcelado/pedido: apague e lance de novo</small>' : `<button class="btn pequeno" data-hv-corrigir="${v.id}">✏️ Corrigir</button>`}<button class="btn pequeno hv-apagar" data-hv-apagar="${v.id}">🗑️ Apagar</button></span>` : ''}
+    </li>`;
+  }
+  $('#histVendas').addEventListener('toggle', (e) => {
+    const d = e.target.closest?.('[data-hv-dia]');
+    if (d) { if (d.open) hist.aberto.add(d.dataset.hvDia); else hist.aberto.delete(d.dataset.hvDia); }
+  }, true);
+  $('#histResumo').addEventListener('click', (e) => { if (e.target.closest('#btnBaixarHist')) baixarHistorico(); });
+  $('#histVendas').addEventListener('click', async (e) => {
+    const it = e.target.closest('[data-hv-item]');
+    if (it && !e.target.closest('button')) { hist.sel = hist.sel === it.dataset.hvItem ? null : it.dataset.hvItem; renderHistorico(); return; }
+    const cor = e.target.closest('[data-hv-corrigir]');
+    if (cor) { corrigindoVenda = cor.dataset.hvCorrigir; renderHistorico(); return; }
+    if (e.target.closest('[data-hv-cancelar]')) { corrigindoVenda = null; renderHistorico(); return; }
+    const ap = e.target.closest('[data-hv-apagar]');
+    if (ap) {
+      const v = hist.dados?.vendas.find((x) => x.id === ap.dataset.hvApagar);
+      if (!v || !confirm(`Apagar esta venda?\n\n${v.qtd}x ${v.produto} — ${brl(v.valor)} (${v.pagamento})\n${diaHist(v.dia)}\n\nEla sai da meta, do ranking e do saldo.`)) return;
+      ap.disabled = true;
+      try { const r = await post(`/api/vendas/${v.id}/desfazer`); toast(r.jaDesfeita ? 'Essa venda já estava apagada.' : `🗑️ Venda apagada: ${r.resumo}`); }
+      catch (err) { toast(err.message); }
+      carregarHistorico(hist.cid);
+    }
+  });
+  $('#histVendas').addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-hv-form]');
+    if (!f) return;
+    e.preventDefault();
+    const b = Object.fromEntries(new FormData(f));
+    f.querySelector('button').disabled = true;
+    try {
+      const r = await post(`/api/vendas/${f.dataset.hvForm}/corrigir`, b);
+      toast(`✏️ Venda corrigida: ${r.resumo}`);
+      corrigindoVenda = null;
+      await carregarHistorico(hist.cid);
+    } catch (err) { toast(err.message); f.querySelector('button').disabled = false; }
+  });
+  function baixarHistorico() {
+    const vs = hist.dados?.vendas || [];
+    if (!vs.length) return;
+    const c = S.colportores.find((x) => x.id === hist.cid);
+    const num = (x) => (x || 0).toFixed(2).replace('.', ',');
+    const cel = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
+    const linhas = [['Data', 'Hora', 'Produto', 'Qtd', 'Pagamento', 'Valor de compra (R$)', 'Valor ao público (R$)', 'Origem', 'Situação']]
+      .concat([...vs].reverse().map((v) => [v.dia.split('-').reverse().join('/'), hora(v.criadaEm), v.produto, v.qtd, v.pagamento, num(v.valor), num(v.valorPublico),
+        v.pedidoId ? 'Pedido' : v.origem === 'whatsapp' ? 'WhatsApp' : 'App', v.desfeita ? 'Apagada' : v.correcoes ? 'Corrigida' : 'Ativa']));
+    const csv = '\ufeff' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const el = Object.assign(document.createElement('a'), { href: url, download: `vendas-${(c?.nome || 'colportor').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-').toLowerCase()}-${S.hoje}.csv` });
+    document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
   let editandoMeta = false;
