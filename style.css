@@ -1174,3 +1174,6 @@ dialog:not([open]) { display: none; }
 .hist-lider .valor-assist { margin-top: 0; }
 .lm-chips .lm-alerta { background: rgba(245, 158, 11, .5); }
 .status-pill.alerta { background: color-mix(in srgb, var(--c-laranja, #f59e0b) 18%, transparent); color: #b45309; }
+.visita .vt { min-width: 0; flex: 1; }
+.visita .vt .valor-assist { display: grid; grid-template-columns: 1fr; gap: 4px; width: 100%; margin-top: 8px; }
+.visita .vt .valor-assist input { width: 100%; box-sizing: border-box; text-align: left; }

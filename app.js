@@ -2141,6 +2141,7 @@
   // ---------- Escala de assistência ----------
   let escSemana = null;
   let escLiderSel = null;
+  let escEscolhido = false; // o líder abre na própria escala até escolher outra
   let escDiaSel = null;
   const podeEditar = (liderId) => Boolean(eu?.gestor) && (eu.gestor.perfil === 'diretor' || eu.gestor.id === liderId);
 
@@ -2149,6 +2150,7 @@
     if (escSemana == null) escSemana = S.semanaAtual;
     const ls = lideresOrd();
     const meuLider = eu?.gestor?.perfil === 'lider' ? eu.gestor.id : null;
+    if (!escEscolhido && meuLider) escLiderSel = meuLider;
     if (escLiderSel === null || (escLiderSel !== 'todos' && !ls.some((l) => l.id === escLiderSel))) escLiderSel = meuLider || 'todos';
     const sel = $('#escLider');
     const opts = '<option value="todos">Todos os líderes</option>' + ls.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('');
@@ -2210,12 +2212,12 @@
           <div class="visita${p.status === 'realizada' ? ' feita' : ''}">
             ${editar ? `<input type="checkbox" data-feita="${p.id}" ${p.status === 'realizada' ? 'checked' : ''} title="Marcar como realizada" />` : (p.status === 'realizada' ? '✅' : '🎒')}
             <div class="vt"><b>${esc(p.colportor?.nome || '—')}</b><small>${esc(p.colportor?.regiao || '')} · ${esc(p.turno)} · ${n === 0 ? (r.sede ? 'da sede' : '') : 'do anterior'} ${n === 0 && !r.sede ? '' : fmtKm(p.km)}</small>
-              ${p.status === 'realizada' ? (editar
-                ? `<label class="valor-assist">💰 Vendemos juntos <input inputmode="decimal" placeholder="R$ 0,00" data-valor-assist="${p.id}" value="${valorTxt(p.valorLider)}" /></label>`
+              ${p.status === 'realizada' || d <= hojeK ? (editar && d <= hojeK
+                ? `<label class="valor-assist">💰 Vendemos juntos (R$) <input inputmode="decimal" placeholder="ex.: 350,00" data-valor-assist="${p.id}" value="${valorTxt(p.valorLider)}" /></label>`
                 : (p.valorLider != null ? `<small class="valor-assist-lido">💰 Vendemos juntos: <b>${brl(p.valorLider)}</b></small>` : '')) : ''}</div>
             ${editar ? `<button class="rem" data-rem="${p.id}" aria-label="Tirar da escala">×</button>` : ''}
           </div>`).join('')}
-        ${r.pernas.length ? `<small class="dica">${r.sede ? `Volta à sede ${fmtKm(r.volta)}` : 'Cadastre a sede para somar a ida e a volta.'}</small>` : '<small class="dica">Sem visitas.</small>'}
+        ${r.pernas.length ? `<small class="dica">${r.sede ? `Volta à sede ${fmtKm(r.volta)}` : 'Cadastre a sede para somar a ida e a volta.'}</small>` : `<small class="dica">Sem visitas.${editar && d <= hojeK ? ' Escolha com quem saiu e toque ＋; depois informe 💰 quanto venderam juntos.' : ''}</small>`}
         ${editar ? `<form class="add-visita" data-add="${d}">
           <select name="colportorId" required>${opcoesColp}</select>
           <select name="turno">${S.turnos.map((t) => `<option>${t}</option>`).join('')}</select>
@@ -2227,7 +2229,7 @@
     if (mapa) atualizarMarcadores();
   }
 
-  $('#escLider').onchange = (e) => { escLiderSel = e.target.value; escDiaSel = null; renderEscala(); if (mapa) { atualizarMarcadores(); focarRota(); } };
+  $('#escLider').onchange = (e) => { escEscolhido = true; escLiderSel = e.target.value; escDiaSel = null; renderEscala(); if (mapa) { atualizarMarcadores(); focarRota(); } };
   $('#semAnt').onclick = () => { escSemana = addDias(escSemana, -7); escDiaSel = null; renderEscala(); };
   $('#semProx').onclick = () => { escSemana = addDias(escSemana, 7); escDiaSel = null; renderEscala(); };
   function focarRota() {
