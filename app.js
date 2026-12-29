@@ -186,6 +186,18 @@
   const pct1 = (v) => (v == null ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
   const n1 = (v) => (v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   const DIAS_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  // Redesenho em tempo real não apaga o valor que o líder está digitando
+  function guardarDigitando() {
+    const a = document.activeElement;
+    if (!a || !a.matches?.('[data-valor-assist],[data-valor-hist]')) return null;
+    return { sel: a.dataset.valorAssist ? `[data-valor-assist="${a.dataset.valorAssist}"]` : `[data-valor-hist="${a.dataset.valorHist}"]`, valor: a.value, ini: a.selectionStart };
+  }
+  function restaurarDigitando(g) {
+    if (!g) return;
+    const i = document.querySelector(g.sel); if (!i) return;
+    i.value = g.valor; i.focus(); try { i.setSelectionRange(g.ini, g.ini); } catch { /* tipo sem seleção */ }
+  }
+  const valorTxt = (v) => (v == null ? '' : String(v.toFixed(2)).replace('.', ','));
   const rotDia = (d) => (d === S.hoje ? 'Hoje' : `${DIAS_SEM[new Date(`${d}T12:00:00Z`).getUTCDay()]} ${d.slice(8, 10)}/${d.slice(5, 7)}`);
   let diaColp = null; // colportor + dia que está no formulário (para não apagar o que a pessoa digita)
   function mediasDaEquipe() {
@@ -2188,6 +2200,7 @@
     const prioridade = S.colportores.slice().sort((a, b) => diasSem(b) - diasSem(a) || a.nome.localeCompare(b.nome));
     const rotUlt = (c) => { const d = diasSem(c); return d === Infinity ? 'sem assistência ainda' : d === 0 ? 'assistência hoje' : `última há ${d} dia${d === 1 ? '' : 's'}`; };
     const opcoesColp = `<option value="">Colportor… (prioridade: há mais tempo sem assistência)</option>${prioridade.map((c) => `<option value="${c.id}">${diasSem(c) >= 7 ? '⚠️ ' : ''}${esc(c.nome)} — ${rotUlt(c)}</option>`).join('')}`;
+    const digitandoEsc = guardarDigitando();
     el.innerHTML = `<div class="dias-escala">${dias.map((d, i) => {
       const r = roteiro(lid, d);
       const PAR = [['--c-azul', '--c-indigo'], ['--c-teal', '--c-azul'], ['--c-verde', '--c-teal'], ['--c-roxo', '--c-rosa'], ['--c-laranja', '--c-rosa'], ['--c-indigo', '--c-roxo']][i];
@@ -2196,7 +2209,10 @@
         ${r.pernas.map((p, n) => `
           <div class="visita${p.status === 'realizada' ? ' feita' : ''}">
             ${editar ? `<input type="checkbox" data-feita="${p.id}" ${p.status === 'realizada' ? 'checked' : ''} title="Marcar como realizada" />` : (p.status === 'realizada' ? '✅' : '🎒')}
-            <div class="vt"><b>${esc(p.colportor?.nome || '—')}</b><small>${esc(p.colportor?.regiao || '')} · ${esc(p.turno)} · ${n === 0 ? (r.sede ? 'da sede' : '') : 'do anterior'} ${n === 0 && !r.sede ? '' : fmtKm(p.km)}</small></div>
+            <div class="vt"><b>${esc(p.colportor?.nome || '—')}</b><small>${esc(p.colportor?.regiao || '')} · ${esc(p.turno)} · ${n === 0 ? (r.sede ? 'da sede' : '') : 'do anterior'} ${n === 0 && !r.sede ? '' : fmtKm(p.km)}</small>
+              ${p.status === 'realizada' ? (editar
+                ? `<label class="valor-assist">💰 Vendemos juntos <input inputmode="decimal" placeholder="R$ 0,00" data-valor-assist="${p.id}" value="${valorTxt(p.valorLider)}" /></label>`
+                : (p.valorLider != null ? `<small class="valor-assist-lido">💰 Vendemos juntos: <b>${brl(p.valorLider)}</b></small>` : '')) : ''}</div>
             ${editar ? `<button class="rem" data-rem="${p.id}" aria-label="Tirar da escala">×</button>` : ''}
           </div>`).join('')}
         ${r.pernas.length ? `<small class="dica">${r.sede ? `Volta à sede ${fmtKm(r.volta)}` : 'Cadastre a sede para somar a ida e a volta.'}</small>` : '<small class="dica">Sem visitas.</small>'}
@@ -2207,6 +2223,7 @@
         </form>` : ''}
       </div>`;
     }).join('')}</div>`;
+    restaurarDigitando(digitandoEsc);
     if (mapa) atualizarMarcadores();
   }
 
@@ -2227,10 +2244,19 @@
     const rem = e.target.closest('[data-rem]');
     if (rem) { try { await post(`/api/escala/${rem.dataset.rem}/remover`); } catch (err) { toast(err.message); } }
   });
+  // Líder relata quanto vendeu junto (acompanhamento interno; não conta para a meta da campanha)
+  async function salvarValorAssist(inp) {
+    try {
+      const r = await post(`/api/escala/${inp.dataset.valorAssist || inp.dataset.valorHist}/valor`, { valor: inp.value });
+      toast(r.valor != null ? `💰 Assistência: ${brl(r.valor)} relatados (acompanhamento do líder; não entra na meta da campanha).` : 'Valor da assistência apagado.');
+    } catch (err) { toast(err.message); }
+  }
+  document.addEventListener('change', (e) => { const inp = e.target.closest('[data-valor-assist],[data-valor-hist]'); if (inp) salvarValorAssist(inp); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('[data-valor-assist],[data-valor-hist]')) { e.preventDefault(); e.target.blur(); } });
   $('#escConteudo').addEventListener('change', async (e) => {
     const f = e.target.closest('[data-feita]');
     if (!f) return;
-    try { await post(`/api/escala/${f.dataset.feita}/status`, { status: f.checked ? 'realizada' : 'planejada' }); toast(f.checked ? '✅ Assistência marcada como realizada.' : 'Assistência voltou para planejada.'); }
+    try { await post(`/api/escala/${f.dataset.feita}/status`, { status: f.checked ? 'realizada' : 'planejada' }); toast(f.checked ? '✅ Assistência feita. Agora informe quanto vocês venderam juntos.' : 'Assistência voltou para planejada.'); }
     catch (err) { f.checked = !f.checked; toast(err.message); }
   });
   $('#escConteudo').addEventListener('submit', async (e) => {
@@ -2303,7 +2329,7 @@
       const cor = corLider(l.id);
       const h = l.historico || { feitas: 0, valor: 0 };
       const vendido = h.valor || 0;
-      const media = h.feitas ? vendido / h.feitas : 0;
+      const media = h.relatadas ? vendido / h.relatadas : 0;
       const km = semanaDias.reduce((t, d) => t + roteiro(l.id, d).total, 0);
       const falta = l.metaAssist ? Math.max(0, l.metaAssist - vendido) : 0;
       const bateu = l.metaAssist && vendido >= l.metaAssist;
@@ -2325,8 +2351,8 @@
               <div class="lm-sub">de <b>${brl0(l.metaAssist)}</b> · ${bateu ? '<b>meta batida! 🎉</b>' : `faltam <b>${brl0(falta)}</b>`}</div>
             </div>
           </div>` : `
-          <div class="lm-vazio"><div class="lm-val">${brl(vendido)}</div><div class="lm-sub">vendidos nas assistências${podeMeta(l) ? ' · defina a meta para acompanhar' : ' · sem meta definida'}</div></div>`}
-          <div class="lm-chips"><span>🤝 <b>${h.feitas}</b> assistência${h.feitas === 1 ? '' : 's'}</span><span>📊 média <b>${brl0(media)}</b></span></div>
+          <div class="lm-vazio"><div class="lm-val">${brl(vendido)}</div><div class="lm-sub">vendidos juntos nas assistências (relatado pelo líder)${podeMeta(l) ? ' · defina a meta para acompanhar' : ' · sem meta definida'}</div></div>`}
+          <div class="lm-chips"><span>🤝 <b>${h.feitas}</b> assistência${h.feitas === 1 ? '' : 's'}</span><span>📊 média <b>${brl0(media)}</b></span>${h.aRelatar ? `<span class="lm-alerta">⏳ <b>${h.aRelatar}</b> a relatar</span>` : ''}</div>
           <form class="lm-form" data-form-lider="${esc(l.id)}" hidden>
             <label>Meta de vendas nas assistências (preço colportor)
               <input name="valor" inputmode="decimal" placeholder="ex.: 15000" value="${l.metaAssist ? String(l.metaAssist).replace('.', ',') : ''}"/></label>
@@ -2335,9 +2361,9 @@
         </section>
 
         <div class="lider-grade">
-          <div><span>📅 Nesta semana</span><b>${brl0(l.semanaAssist?.valor || 0)}</b><small>nas assistências · ${l.semanaAssist?.feitas || 0} feita${(l.semanaAssist?.feitas || 0) === 1 ? '' : 's'}</small></div>
+          <div><span>📅 Nesta semana</span><b>${brl0(l.semanaAssist?.valor || 0)}</b><small>vendido juntos · ${l.semanaAssist?.feitas || 0} feita${(l.semanaAssist?.feitas || 0) === 1 ? '' : 's'}</small></div>
           <div><span>🗓️ Escala da semana</span><b>${l.assist.realizadas}/${l.assist.planejadas}</b><small>feitas${km ? ` · ${fmtKm(km)}` : ''}</small></div>
-          <div><span>☀️ Hoje</span>${l.hojeAssist?.length ? `<b class="lg-nomes">${l.hojeAssist.map((x) => esc(nomeSobrenome(x.colportor))).join(', ')}</b><small>${l.hojeAssist.map((x) => `${esc(x.turno)}${x.status === 'realizada' ? ' ✓' : ''}`).join(' · ')}</small>` : '<b>—</b><small>sem assistência marcada</small>'}</div>
+          <div><span>☀️ Hoje</span>${l.hojeAssist?.length ? `<b class="lg-nomes">${l.hojeAssist.map((x) => esc(nomeSobrenome(x.colportor))).join(', ')}</b><small>${l.hojeAssist.map((x) => `${esc(x.turno)}${x.status === 'realizada' ? (x.valorLider != null ? ` ✓ ${brl0(x.valorLider)}` : ' ✓') : ''}`).join(' · ')}</small>` : '<b>—</b><small>sem assistência marcada</small>'}</div>
           <div><span>🏆 Melhor assistência</span>${l.melhor ? `<b>${brl0(l.melhor.valor)}</b><small>${esc(nomeSobrenome(l.melhor.colportor))} · ${rotDia(l.melhor.dia)}</small>` : '<b>—</b><small>ainda sem vendas</small>'}</div>
         </div>
       </article>`;
@@ -2356,18 +2382,24 @@
     ativarMira(series, largura);
 
     // histórico: por líder, total de assistências feitas e vendas nesses dias
+    const digitandoHist = guardarDigitando();
     $('#lHistorico').innerHTML = L_.length ? series.map((l) => {
       const h = l.historico || { feitas: 0, lista: [] };
       const cor = corLider(l.id);
       return `<details class="local-grupo" style="--cor:${cor};--cor-bg:color-mix(in srgb, ${cor} 13%, transparent)"${L_.length === 1 ? ' open' : ''}>
         <summary><span>🧭 ${esc(l.nome)}</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
           <span class="status-pill neutro">${h.feitas} assistência${h.feitas === 1 ? '' : 's'}</span>
-          <span class="status-pill bom">${brl0(h.valor || 0)} vendidos</span></span></summary>
-        <ul>${h.lista.length ? h.lista.map((x) => `<li><span><b>${esc(x.colportor)}</b> <small class="dica">· ${rotDia(x.dia)} · ${esc(x.turno)}</small></span><span>${x.vendas ? `<b>${brl(x.valor)}</b> <small class="dica">${x.vendas} venda(s)</small>` : '<small class="dica">sem venda</small>'}${podeMeta(l) && x.id ? ` <button class="link ap-remover" data-remover-assist="${esc(x.id)}" title="apagar esta assistência" type="button">✕</button>` : ''}</span></li>`).join('')
+          <span class="status-pill bom">${brl0(h.valor || 0)} juntos</span>${h.aRelatar ? `<span class="status-pill alerta">⏳ ${h.aRelatar} a relatar</span>` : ''}</span></summary>
+        <ul>${h.lista.length ? h.lista.map((x) => `<li class="hist-item"><span><b>${esc(x.colportor)}</b> <small class="dica">· ${rotDia(x.dia)} · ${esc(x.turno)}</small>
+            <small class="dica hist-colp">colportor relatou no dia: ${x.vendas ? `${brl(x.valor)} · ${x.vendas} venda(s)` : 'sem venda'}</small></span>
+          <span class="hist-lider">${podeMeta(l) && x.id
+            ? `<label class="valor-assist">💰 juntos <input inputmode="decimal" placeholder="R$ 0,00" data-valor-hist="${esc(x.id)}" value="${valorTxt(x.valorLider)}" /></label> <button class="link ap-remover" data-remover-assist="${esc(x.id)}" title="apagar esta assistência" type="button">✕</button>`
+            : (x.valorLider != null ? `<b>${brl(x.valorLider)}</b> <small class="dica">juntos</small>` : '<small class="dica">⏳ a relatar</small>')}</span></li>`).join('')
           : '<li class="dica">Nenhuma assistência marcada como feita ainda. Na escala (aba Mapa), marque ✓ quando a visita acontecer.</li>'}
-        ${h.feitas ? `<li><span class="dica">Média por assistência</span><b>${brl((h.valor || 0) / h.feitas)}</b></li>` : ''}</ul>
+        ${h.relatadas ? `<li><span class="dica">Média por assistência relatada</span><b>${brl((h.valor || 0) / h.relatadas)}</b></li>` : ''}</ul>
       </details>`;
     }).join('') : '<p class="vazio">Os líderes aparecem aqui depois de cadastrados.</p>';
+    restaurarDigitando(digitandoHist);
     renderAssistPassada();
   }
 
@@ -2394,10 +2426,10 @@
     e.preventDefault();
     const f = e.target;
     try {
-      await post('/api/escala', { liderId: f.liderId.value, dia: f.dia.value, colportorId: f.colportorId.value, turno: f.turno.value, realizada: true });
+      await post('/api/escala', { liderId: f.liderId.value, dia: f.dia.value, colportorId: f.colportorId.value, turno: f.turno.value, realizada: true, valorLider: f.valorLider.value });
       const nome = S.colportores.find((c) => c.id === f.colportorId.value)?.nome || '';
       toast(`✓ Assistência de ${rotDia(f.dia.value)} com ${nomeSobrenome(nome)} registrada no histórico.`);
-      f.dia.value = ''; f.colportorId.value = '';
+      f.dia.value = ''; f.colportorId.value = ''; f.valorLider.value = '';
     } catch (err) { toast(err.message); }
   });
   $('#lHistorico').addEventListener('click', async (e) => {
