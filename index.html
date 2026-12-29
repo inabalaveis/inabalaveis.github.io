@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="Inabaláveis" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=8d9c8cc6d2" />
+  <link rel="stylesheet" href="style.css?v=f901c31516" />
   <script src="config.js?v=0dadf98cb4"></script>
   <script>/* iPhones mais antigos (iOS < 15.4): recursos que o app usa */
     (function () {
@@ -406,6 +406,16 @@
       </div>
       <div class="cartao">
         <div class="cartao-topo"><h2>📜 Histórico de assistências</h2><span class="dica">cada visita feita e quanto o colportor vendeu naquele dia</span></div>
+        <details class="assist-passada" id="boxAssistPassada" hidden>
+          <summary>＋ Registrar assistência passada <small>esqueceu de marcar? coloque a data e com quem saiu</small></summary>
+          <form id="formAssistPassada">
+            <label id="apLiderLbl">Líder <select name="liderId" required></select></label>
+            <label>Data da assistência <input type="date" name="dia" required /></label>
+            <label>Saiu com <select name="colportorId" required></select></label>
+            <label>Turno <select name="turno"><option>Dia todo</option><option>Manhã</option><option>Tarde</option></select></label>
+            <button type="submit" class="btn primario">✓ Registrar como feita</button>
+          </form>
+        </details>
         <div id="lHistorico"></div>
       </div>
     </section>
@@ -715,7 +725,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=4ce0300f36"></script>
+  <script src="app.js?v=7397e520e9"></script>
   <script src="painel.js?v=172ad0ca26"></script>
 </body>
 </html>

@@ -23,7 +23,8 @@
   const ABAS = ['painel', 'colportor', 'relatorio', 'pedidos', 'gestao', 'ranking', 'lideres', 'mapa', 'meta', 'cadastro'];
   const TITULOS = { painel: 'Painel', colportor: 'Colportor', relatorio: 'Relatório diário', pedidos: 'Pedidos', gestao: 'Gestão', ranking: 'Ranking', lideres: 'Líderes', mapa: 'Mapa', meta: 'Meta', cadastro: 'Cadastro' };
   const HASH_INICIAL = location.hash; // guarda o retorno do link de "nova senha" antes de a aba reescrever o endereço
-  let aba = ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('aba', 'painel');
+  // Sempre abre no Painel (o colportor, na tela dele). Só o link de aprovação de cadastro (#cadastro) abre direto.
+  let aba = location.hash === '#cadastro' ? 'cadastro' : 'painel';
   let colportorId = store.get('colportor', '');
   let modoRanking = 'hoje';
   let filtroSeg = '';
@@ -2363,12 +2364,53 @@
         <summary><span>🧭 ${esc(l.nome)}</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
           <span class="status-pill neutro">${h.feitas} assistência${h.feitas === 1 ? '' : 's'}</span>
           <span class="status-pill bom">${brl0(h.valor || 0)} vendidos</span></span></summary>
-        <ul>${h.lista.length ? h.lista.map((x) => `<li><span><b>${esc(x.colportor)}</b> <small class="dica">· ${rotDia(x.dia)} · ${esc(x.turno)}</small></span><span>${x.vendas ? `<b>${brl(x.valor)}</b> <small class="dica">${x.vendas} venda(s)</small>` : '<small class="dica">sem venda</small>'}</span></li>`).join('')
+        <ul>${h.lista.length ? h.lista.map((x) => `<li><span><b>${esc(x.colportor)}</b> <small class="dica">· ${rotDia(x.dia)} · ${esc(x.turno)}</small></span><span>${x.vendas ? `<b>${brl(x.valor)}</b> <small class="dica">${x.vendas} venda(s)</small>` : '<small class="dica">sem venda</small>'}${podeMeta(l) && x.id ? ` <button class="link ap-remover" data-remover-assist="${esc(x.id)}" title="apagar esta assistência" type="button">✕</button>` : ''}</span></li>`).join('')
           : '<li class="dica">Nenhuma assistência marcada como feita ainda. Na escala (aba Mapa), marque ✓ quando a visita acontecer.</li>'}
         ${h.feitas ? `<li><span class="dica">Média por assistência</span><b>${brl((h.valor || 0) / h.feitas)}</b></li>` : ''}</ul>
       </details>`;
     }).join('') : '<p class="vazio">Os líderes aparecem aqui depois de cadastrados.</p>';
+    renderAssistPassada();
   }
+
+  // ----- Assistência passada (não marcada na escala): data + com quem saiu -----
+  function renderAssistPassada() {
+    const box = $('#boxAssistPassada');
+    const ls = S.lideres || [];
+    const eLider = eu?.gestor?.perfil === 'lider';
+    const pode = ls.length && (!SB || eu?.gestor?.perfil === 'diretor' || eLider);
+    box.hidden = !pode;
+    if (!pode) return;
+    const f = $('#formAssistPassada');
+    $('#apLiderLbl').hidden = eLider;
+    const optsL = ls.map((l) => `<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('');
+    if (f.liderId.dataset.k !== optsL) { const v = f.liderId.value; f.liderId.innerHTML = optsL; f.liderId.dataset.k = optsL; if (v) f.liderId.value = v; }
+    if (eLider) f.liderId.value = eu.gestor.id;
+    const lid = f.liderId.value;
+    const grupo = S.colportores.filter((c) => c.liderId === lid);
+    const outros = S.colportores.filter((c) => c.liderId !== lid);
+    const op = (c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`;
+    const optsC = '<option value="">Escolha o colportor</option>' + (grupo.length
+      ? `<optgroup label="Grupo do líder">${grupo.map(op).join('')}</optgroup><optgroup label="Outros colportores">${outros.map(op).join('')}</optgroup>`
+      : S.colportores.map(op).join(''));
+    if (f.colportorId.dataset.k !== optsC) { const v = f.colportorId.value; f.colportorId.innerHTML = optsC; f.colportorId.dataset.k = optsC; f.colportorId.value = v; }
+    f.dia.max = S.hoje; f.dia.min = S.campanha?.inicio || '';
+  }
+  $('#formAssistPassada').liderId.addEventListener('change', renderAssistPassada);
+  $('#formAssistPassada').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await post('/api/escala', { liderId: f.liderId.value, dia: f.dia.value, colportorId: f.colportorId.value, turno: f.turno.value, realizada: true });
+      const nome = S.colportores.find((c) => c.id === f.colportorId.value)?.nome || '';
+      toast(`✓ Assistência de ${rotDia(f.dia.value)} com ${nomeSobrenome(nome)} registrada no histórico.`);
+      f.dia.value = ''; f.colportorId.value = '';
+    } catch (err) { toast(err.message); }
+  });
+  $('#lHistorico').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-remover-assist]'); if (!b) return;
+    if (!confirm('Apagar esta assistência do histórico?')) return;
+    try { await post(`/api/escala/${b.dataset.removerAssist}/remover`, {}); toast('Assistência apagada.'); } catch (err) { toast(err.message); }
+  });
 
   // Meta de assistência: abrir, salvar e tirar (o próprio Líder ou o Diretor)
   $('#lCards').addEventListener('click', async (e) => {
