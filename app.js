@@ -2312,7 +2312,6 @@
         <header class="lider-topo">
           <div class="avatar">${esc(l.nome.split(' ').filter(Boolean).slice(0, 1).concat(l.nome.split(' ').filter(Boolean).slice(-1)).map((x) => x[0]).join(''))}</div>
           <div><b>${esc(l.nome)}</b><small>${l.colportores} colportor${l.colportores === 1 ? '' : 'es'}${l.regiao ? ` · ${esc(l.regiao)}` : ''}</small></div>
-          <span class="lider-pos" title="posição pelo valor do grupo ao público">${l.campanha.valorPublico > 0 && l.pos <= 3 ? med[l.pos - 1] : `${l.pos}º`}</span>
         </header>
 
         <section class="lm-hero${bateu ? ' bateu' : ''}">
