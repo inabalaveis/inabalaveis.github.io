@@ -66,7 +66,8 @@
   }
 
   // "Mário (Diretor)" — quem lançou a venda na conta do colportor
-  const lancadoPor = (p) => `${String(p.nome || '').split(' ')[0]} (${PERFIS[p.perfil] || 'Líder'})`;
+  const nomeSobrenome = (nome) => { const p = String(nome || '').trim().split(/\s+/).filter(Boolean); return p.length < 2 ? (p[0] || '') : `${p[0]} ${p[p.length - 1]}`; };
+  const lancadoPor = (p) => `${nomeSobrenome(p.nome)} (${PERFIS[p.perfil] || 'Líder'})`;
 
   async function desfazer(id) {
     try {
@@ -565,7 +566,7 @@
           const top = c.linhas.slice(0, 3);
           const eu1 = meu && !top.some((l) => l.colportorId === meu) ? c.linhas.find((l) => l.colportorId === meu) : null;
           return `<div class="desafio-cat"><div class="cat-tit">${ICONE_CAT[c.categoria] || ''} ${esc(c.nome)}${d.status === 'encerrado' && top[0] ? ' · campeão' : ''}</div>
-            ${top.length ? `<ol>${top.map((l) => `<li class="${l.colportorId === meu ? 'sou-eu' : ''}">${medalha[l.pos - 1]} ${esc(l.nome.split(' ')[0])} ${esc(l.nome.split(' ')[1] || '')} <b>${valorCat(c.categoria, l.valor)}</b></li>`).join('')}</ol>` : '<p class="dica">Ninguém pontuou ainda.</p>'}
+            ${top.length ? `<ol>${top.map((l) => `<li class="${l.colportorId === meu ? 'sou-eu' : ''}">${medalha[l.pos - 1]} ${esc(nomeSobrenome(l.nome))} <b>${valorCat(c.categoria, l.valor)}</b></li>`).join('')}</ol>` : '<p class="dica">Ninguém pontuou ainda.</p>'}
             ${eu1 ? `<p class="dica sou-eu">Você: ${eu1.pos}º · ${valorCat(c.categoria, eu1.valor)}</p>` : ''}</div>`;
         }).join('')}</div>`}
       </div>`).join('') : `<p class="dica">Nenhum desafio no momento.${lider ? ' Toque em <b>＋ Novo desafio</b> para lançar um (ex.: Quinta Máxima, Semana Máxima).' : ''}</p>`;
@@ -673,7 +674,7 @@
     $('#podio').innerHTML = rk.length ? ordem.map((r) => `
       <div class="degrau p${r.pos}">
         <div class="medalha">${temValor(r) ? medalha[r.pos - 1] : ''}</div>
-        <div class="nome">${temValor(r) ? esc(r.nome.split(' ')[0]) : '—'}</div>
+        <div class="nome">${temValor(r) ? esc(nomeSobrenome(r.nome)) : '—'}</div>
         <div class="v">${temValor(r) ? rotulo(r) : 'lugar vago'}</div>
         <div class="bloco">${r.pos}</div>
       </div>`).join('') : '<p class="vazio" style="grid-column:1/-1">O pódio aparece quando houver colportores cadastrados.</p>';
@@ -1814,7 +1815,7 @@
     return i >= 0 && i < 3 ? `var(--l${i + 1})` : 'var(--l0)';
   }
   const corReal = (v) => (v.startsWith('var(') ? getComputedStyle(document.documentElement).getPropertyValue(v.slice(4, -1)).trim() : v);
-  const primeiro = (n) => String(n || '').split(' ')[0];
+  const primeiro = (n) => nomeSobrenome(n); // nome e sobrenome (há nomes repetidos)
   function km(a, b) {
     if (!a || !b || a.lat == null || b.lat == null) return 0;
     const rad = (x) => (x * Math.PI) / 180;

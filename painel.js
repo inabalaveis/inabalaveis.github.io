@@ -7,6 +7,7 @@
   const curto = (v) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: v >= 10000 ? 0 : 1 })} mil` : Math.round(v).toLocaleString('pt-BR'));
   const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const iniciais = (n) => n.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  const nomeSobrenome = (nome) => { const p = String(nome || '').trim().split(/\s+/).filter(Boolean); return p.length < 2 ? (p[0] || '') : `${p[0]} ${p[p.length - 1]}`; };
   const reduzMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- número que "conta" até o novo valor ----------
@@ -137,7 +138,7 @@
     $('#pFeed').innerHTML = P.ultimas.length ? P.ultimas.slice(0, 7).map((v) => `
       <li class="${novos.has(v.id) ? 'entrou' : ''}">
         <div class="avatar pequeno">${esc(iniciais(v.colportor))}</div>
-        <div class="feed-txt"><b>${esc(v.colportor.split(' ')[0])}</b> vendeu ${v.qtd}x ${esc(v.produto)}<small>${hora(v.criadaEm)} · colportor ${brl(v.valor)}</small></div>
+        <div class="feed-txt"><b>${esc(nomeSobrenome(v.colportor))}</b> vendeu ${v.qtd}x ${esc(v.produto)}<small>${hora(v.criadaEm)} · colportor ${brl(v.valor)}</small></div>
         <span class="feed-val">${brl(v.valorPublico)}</span>
       </li>`).join('') : '<li class="vazio">As vendas aparecem aqui no momento em que são registradas.</li>';
 
