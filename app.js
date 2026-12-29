@@ -2289,24 +2289,64 @@
     if (!S) return;
     const L_ = S.lideres;
     const med = ['🥇', '🥈', '🥉'];
-    $('#lCards').innerHTML = L_.length ? L_.map((l) => `
-      <div class="cartao lider-card" style="--cor:${corLider(l.id)}">
-        <div class="lider-topo">
-          <div class="avatar">${esc(l.nome.split(' ').slice(0, 2).map((x) => x[0]).join(''))}</div>
-          <div><b>${esc(l.nome)}</b><small>${l.colportores} colportor${l.colportores === 1 ? '' : 'es'}</small></div>
-          <span class="lider-pos">${l.campanha.valorPublico > 0 && l.pos <= 3 ? med[l.pos - 1] : `${l.pos}º`}</span>
-        </div>
-        <div class="lider-valor">${brl(l.campanha.valorPublico)}</div>
-        <div class="lider-sub">vendido na campanha ao público · colportor ${brl(l.campanha.valor)}</div>
-        ${l.pctMeta != null ? `<div class="barra-mini"><div style="width:${Math.min(100, l.pctMeta * 100)}%;background:${corLider(l.id)}"></div></div>
-        <small class="dica">Meta do grupo: ${(l.pctMeta * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% de ${brl0(l.metaGrupo)} (preço colportor)</small>` : '<small class="dica">O grupo ainda não definiu metas.</small>'}
+    const podeMeta = (l) => !SB || eu?.gestor?.perfil === 'diretor' || eu?.gestor?.id === l.id;
+    const semanaDias = DIAS_CURTOS.map((_, k) => addDias(S.semanaAtual, k));
+    const anel = (pct, cor) => {
+      const r = 34; const c = 2 * Math.PI * r; const p = Math.max(0, Math.min(1, pct || 0));
+      return `<svg class="lm-anel" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" class="lm-trilho"/><circle cx="42" cy="42" r="${r}" class="lm-prog" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/></svg><b class="lm-pct">${Math.round((pct || 0) * 100)}%</b>`;
+    };
+    // atualização em tempo real não fecha o formulário de meta aberto
+    const aberto = $('#lCards .lm-form:not([hidden])');
+    const manter = aberto ? { id: aberto.dataset.formLider, valor: aberto.valor.value, foco: document.activeElement === aberto.valor } : null;
+    $('#lCards').innerHTML = L_.length ? L_.map((l) => {
+      const cor = corLider(l.id);
+      const h = l.historico || { feitas: 0, valor: 0 };
+      const vendido = h.valor || 0;
+      const media = h.feitas ? vendido / h.feitas : 0;
+      const km = semanaDias.reduce((t, d) => t + roteiro(l.id, d).total, 0);
+      const falta = l.metaAssist ? Math.max(0, l.metaAssist - vendido) : 0;
+      const bateu = l.metaAssist && vendido >= l.metaAssist;
+      const editar = podeMeta(l) ? `<button class="lm-edit" data-meta-lider="${esc(l.id)}" type="button">${l.metaAssist ? '✏️ editar' : '＋ definir meta'}</button>` : '';
+      return `
+      <article class="cartao lider-card" style="--cor:${cor}">
+        <header class="lider-topo">
+          <div class="avatar">${esc(l.nome.split(' ').filter(Boolean).slice(0, 1).concat(l.nome.split(' ').filter(Boolean).slice(-1)).map((x) => x[0]).join(''))}</div>
+          <div><b>${esc(l.nome)}</b><small>${l.colportores} colportor${l.colportores === 1 ? '' : 'es'}${l.regiao ? ` · ${esc(l.regiao)}` : ''}</small></div>
+          <span class="lider-pos" title="posição pelo valor do grupo ao público">${l.campanha.valorPublico > 0 && l.pos <= 3 ? med[l.pos - 1] : `${l.pos}º`}</span>
+        </header>
+
+        <section class="lm-hero${bateu ? ' bateu' : ''}">
+          <div class="lm-cab"><span class="lm-rot">🎯 Meta de assistência</span>${editar}</div>
+          ${l.metaAssist ? `
+          <div class="lm-linha">
+            <div class="lm-anel-box">${anel(l.pctAssist, cor)}</div>
+            <div class="lm-num">
+              <div class="lm-val">${brl(vendido)}</div>
+              <div class="lm-sub">de <b>${brl0(l.metaAssist)}</b> · ${bateu ? '<b>meta batida! 🎉</b>' : `faltam <b>${brl0(falta)}</b>`}</div>
+            </div>
+          </div>` : `
+          <div class="lm-vazio"><div class="lm-val">${brl(vendido)}</div><div class="lm-sub">vendidos nas assistências${podeMeta(l) ? ' · defina a meta para acompanhar' : ' · sem meta definida'}</div></div>`}
+          <div class="lm-chips"><span>🤝 <b>${h.feitas}</b> assistência${h.feitas === 1 ? '' : 's'}</span><span>📊 média <b>${brl0(media)}</b></span></div>
+          <form class="lm-form" data-form-lider="${esc(l.id)}" hidden>
+            <label>Meta de vendas nas assistências (preço colportor)
+              <input name="valor" inputmode="decimal" placeholder="ex.: 15000" value="${l.metaAssist ? String(l.metaAssist).replace('.', ',') : ''}"/></label>
+            <div class="lm-botoes"><button type="submit" class="btn primario">Salvar meta</button><button type="button" class="link" data-cancelar>cancelar</button>${l.metaAssist ? '<button type="button" class="link" data-tirar>tirar meta</button>' : ''}</div>
+          </form>
+        </section>
+
         <div class="lider-grade">
-          <div>Hoje<b>${brl0(l.hoje.valorPublico)}</b>${l.hoje.vendas} vendas</div>
-          <div>Semana<b>${brl0(l.semana.valorPublico)}</b>${l.semana.vendas} vendas</div>
-          <div>Assistências<b>${l.assist.realizadas}/${l.assist.planejadas}</b>feitas na semana</div>
-          <div>Média por colportor<b>${brl0(l.colportores ? l.campanha.valorPublico / l.colportores : 0)}</b>na campanha</div>
+          <div><span>👥 Grupo na campanha</span><b>${brl0(l.campanha.valorPublico)}</b><small>ao público · ${brl0(l.campanha.valor)} compra</small></div>
+          <div><span>☀️ Hoje</span><b>${brl0(l.hoje.valorPublico)}</b><small>${l.hoje.vendas} venda${l.hoje.vendas === 1 ? '' : 's'}</small></div>
+          <div><span>📅 Semana</span><b>${brl0(l.semana.valorPublico)}</b><small>${l.semana.vendas} venda${l.semana.vendas === 1 ? '' : 's'}</small></div>
+          <div><span>🗓️ Escala da semana</span><b>${l.assist.realizadas}/${l.assist.planejadas}</b><small>feitas${km ? ` · ${fmtKm(km)}` : ''}</small></div>
         </div>
-      </div>`).join('') : '<div class="cartao"><p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro (perfil Líder) e o Diretor liga cada colportor ao seu líder.</p></div>';
+        ${l.pctMeta != null ? `<div class="lider-grupo-meta"><div class="lgm-txt"><span>Meta do grupo</span><b>${(l.pctMeta * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</b><small>de ${brl0(l.metaGrupo)}</small></div><div class="barra-mini"><div style="width:${Math.min(100, l.pctMeta * 100)}%;background:${cor}"></div></div></div>` : ''}
+      </article>`;
+    }).join('') : '<div class="cartao"><p class="vazio">Nenhum líder cadastrado ainda. Os líderes se cadastram na aba Cadastro (perfil Líder) e o Diretor liga cada colportor ao seu líder.</p></div>';
+    if (manter) {
+      const f = $(`[data-form-lider="${manter.id}"]`);
+      if (f) { f.hidden = false; f.valor.value = manter.valor; if (manter.foco) f.valor.focus(); }
+    }
 
     // legenda (sempre presente com 2+ séries) e gráfico de linhas
     const series = L_.slice().sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -2315,13 +2355,6 @@
     const largura = Math.max(300, Math.round($('#lGrafico').clientWidth || 640));
     $('#lGrafico').innerHTML = series.length ? graficoLinhas(series, largura) : '';
     ativarMira(series, largura);
-
-    // assistências da semana
-    const dias = DIAS_CURTOS.map((_, i) => addDias(S.semanaAtual, i));
-    $('#lAssist').innerHTML = L_.length ? `<thead><tr><th>Líder</th><th>Planejadas</th><th>Realizadas</th><th>Distância na semana</th></tr></thead><tbody>${series.map((l) => {
-      const kmSem = dias.reduce((s, d) => s + roteiro(l.id, d).total, 0);
-      return `<tr style="--cor:${corLider(l.id)};--cor-bg:color-mix(in srgb, ${corLider(l.id)} 12%, transparent)"><td><b>${esc(l.nome)}</b></td><td class="num">${l.assist.planejadas}</td><td class="num">${l.assist.realizadas}</td><td class="num">${fmtKm(kmSem)}</td></tr>`;
-    }).join('')}</tbody>` : '';
 
     // histórico: por líder, total de assistências feitas e vendas nesses dias
     $('#lHistorico').innerHTML = L_.length ? series.map((l) => {
@@ -2337,6 +2370,27 @@
       </details>`;
     }).join('') : '<p class="vazio">Os líderes aparecem aqui depois de cadastrados.</p>';
   }
+
+  // Meta de assistência: abrir, salvar e tirar (o próprio Líder ou o Diretor)
+  $('#lCards').addEventListener('click', async (e) => {
+    const ab = e.target.closest('[data-meta-lider]');
+    if (ab) { const f = $(`[data-form-lider="${ab.dataset.metaLider}"]`); f.hidden = !f.hidden; if (!f.hidden) f.valor.focus(); return; }
+    const form = e.target.closest('.lm-form'); if (!form) return;
+    if (e.target.matches('[data-cancelar]')) { form.hidden = true; return; }
+    if (e.target.matches('[data-tirar]')) {
+      try { await post(`/api/lideres/${form.dataset.formLider}/meta`, { valor: '' }); toast('Meta de assistência retirada.'); } catch (err) { toast(err.message); }
+    }
+  });
+  $('#lCards').addEventListener('submit', async (e) => {
+    const form = e.target.closest('.lm-form'); if (!form) return;
+    e.preventDefault();
+    try {
+      const r = await post(`/api/lideres/${form.dataset.formLider}/meta`, { valor: form.valor.value });
+      form.hidden = true;
+      toast(r.meta ? `🎯 Meta de assistência: ${brl(r.meta)}` : 'Meta de assistência retirada.');
+     
+    } catch (err) { toast(err.message); }
+  });
 
   function graficoLinhas(series, W = 640) {
     const H = W < 500 ? 230 : 260; const pl = 46; const pr = 86; const pt = 14; const pb = 26;
