@@ -1223,3 +1223,8 @@ dialog:not([open]) { display: none; }
 .hv-form .hv-prod{grid-column:1/-1}
 .hv-form input,.hv-form select{width:100%;box-sizing:border-box}
 .hv-acoes{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+
+/* data separando os dias na conversa do simulador */
+.chat-dia{display:flex;justify-content:center;margin:10px 0 4px}
+.chat-dia span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#54656f;background:rgba(255,255,255,.92);border-radius:8px;padding:4px 10px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+:root:not([data-tema="claro"]) .chat-dia span{color:#cbd5e1;background:rgba(30,41,59,.9)}

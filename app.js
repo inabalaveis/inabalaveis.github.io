@@ -416,8 +416,16 @@
     const chave = `${c.id}:${msgs.length}:${msgs.at(-1)?.em}`;
     if (chave !== chatCount) {
       chatCount = chave;
-      box.innerHTML = msgs.length ? msgs.map((m) => `
-        <div class="bolha ${m.de}">${formatarWa(m.texto)}<span class="h">${hora(m.em)}</span></div>`).join('')
+      // separador de data: mensagens de dias diferentes não parecem repetidas (ex.: o lembrete das 21h de cada dia)
+      const diaMsg = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit' });
+      let diaAnt = '';
+      box.innerHTML = msgs.length ? msgs.map((m) => {
+        const d = diaMsg(m.em);
+        const sep = d !== diaAnt ? `<div class="chat-dia"><span>${d === diaMsg(new Date().toISOString()) ? 'hoje' : d}</span></div>` : '';
+        diaAnt = d;
+        return `${sep}
+        <div class="bolha ${m.de}">${formatarWa(m.texto)}<span class="h">${hora(m.em)}</span></div>`;
+      }).join('')
         : '<p class="dica" style="text-align:center">Envie uma venda, por exemplo: <b>vendi 2x Mente Positiva pix</b></p>';
       box.scrollTop = box.scrollHeight;
     }
